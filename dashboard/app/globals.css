@@ -1,0 +1,680 @@
+/* Army command room, in Nexxorex.
+   Light, like nexxorex.com (th-ux, design-system/army/DECISION-light-dark.md):
+   white paper, near-black ink type, one purple accent used as a text and mark
+   colour, and the four-layer purple-tinted shadow that separates a card from
+   the paper. Tokens are canonical from docs/NEXXOREX-TOKENS.md.
+
+   Contrast, measured (WCAG 2.x relative luminance), on --nx-paper / --nx-tint:
+     --nx-ink 19.73 / 18.02   --nx-muted 7.73 / 7.06   --nx-ink-45 5.16 / 4.97
+     --nx-brand 8.53 / 7.79   --nx-ok 5.48 / 5.01      --nx-state-warn 5.02 / 4.59
+     --nx-state-fail 6.47      paper on --nx-ink (primary action) 19.73 */
+
+:root {
+  /* ================= Nexxorex canonical tokens =================
+     Source: docs/NEXXOREX-TOKENS.md, read off the live nexxorex.com CSS on
+     29 Dec 2026. These names are canonical. Everything else in this file
+     is an alias onto them. */
+
+  /* colour */
+  --nx-paper: #fff;
+  --nx-surface: #fff;
+  --nx-ink: #110229;
+  --nx-ink-80: rgba(20, 20, 22, 0.8);
+  --nx-ink-70: rgba(20, 20, 22, 0.7);
+  --nx-ink-45: rgba(20, 20, 22, 0.62);
+  --nx-muted: #52525b;
+  --nx-line: #e4e0ea;
+  --nx-brand: #5b0dd5;
+  --nx-brand-text: #5b0dd5;
+  --nx-brand-deep: #3d0a8f;
+  --nx-brand-bright: #b69cff;
+  --nx-tint: #f6f3ff;
+  --nx-warm: #efe9fd;
+  --nx-ok: #047857;
+  --nx-dark: #101010;
+  --nx-dark-fg: #eceff3;
+
+  /* type */
+  --nx-font-sans: "Geist Sans", Geist, "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --nx-font-bn: "Hind Siliguri", var(--nx-font-sans);
+  --nx-fs-h1-display: clamp(64px, 6vw, 96px);
+  --nx-fs-h1: clamp(44px, 4.2vw, 56px);
+  --nx-fs-h2: 40px;
+  --nx-fs-h3: 24px;
+  --nx-fs-h4: 18px;
+  --nx-fs-stat: 30px;
+  --nx-fs-body: 16px;
+  --nx-fs-body-sm: 14px;
+  --nx-fs-ui: 12px;
+  --nx-fs-eyebrow: 11px;
+
+  /* measure */
+  --nx-meas-h1: 600px;
+  --nx-meas-h2: 896px;
+  --nx-meas-h3: 560px;
+  --nx-meas-prose: 65ch;
+
+  /* radius and control height */
+  --nx-radius-card: 20px;
+  --nx-radius-chip: 12px;
+  --nx-radius-btn: 10px;
+  --nx-radius-btn-sm: 8px;
+  --nx-btn-h-hero: 44px;
+  --nx-btn-h: 36px;
+  --nx-btn-h-sm: 32px;
+
+  /* shadow: the premium signature, purple-tinted, four layers */
+  --nx-shadow-card:
+    rgba(68, 48, 126, 0.07) 0 8px 18px 0,
+    rgba(68, 48, 126, 0.06) 0 32px 32px 0,
+    rgba(68, 48, 126, 0.04) 0 73px 44px 0,
+    rgba(68, 48, 126, 0.01) 0 130px 52px 0;
+  --nx-shadow-lift:
+    rgba(68, 48, 126, 0.09) 0 10px 24px 0,
+    rgba(68, 48, 126, 0.08) 0 40px 40px 0,
+    rgba(68, 48, 126, 0.05) 0 90px 54px 0;
+  --nx-shadow-ring: 0 0 0 1px rgba(17, 19, 26, 0.06);
+
+  /* motion: two durations, two curves, for everything */
+  --nx-dur: 0.15s;
+  --nx-dur-reveal: 0.3s;
+  --nx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --nx-ease-reveal: cubic-bezier(0.215, 0.61, 0.355, 1);
+
+  /* ---- semantic state: two added by th-ux (DECISION-light-dark.md),
+     because the token file carries only --nx-ok. Always beside a word. ---- */
+  --nx-state-warn: #b45309;
+  --nx-state-fail: #b91c1c;
+
+  /* ================= the one alias block =================
+     Every name below is var() only, never a value of its own. Contract
+     names (fixed by the commander, used by staff-drill and staff-office)
+     and the legacy names of run 1 both map onto canon here. */
+  --nx-primary: var(--nx-brand);
+  --nx-accent: var(--nx-brand);
+  --nx-mid: var(--nx-brand-deep);
+  --nx-text: var(--nx-ink-80);
+  --nx-soft: var(--nx-tint);
+  --nx-bg-0: var(--nx-tint);
+  --nx-bg-1: var(--nx-paper);
+  --nx-bg-2: var(--nx-surface);
+  --nx-bg-3: var(--nx-tint);
+  --nx-bg-4: var(--nx-warm);
+  --nx-border: var(--nx-line);
+  --nx-border-strong: color-mix(in srgb, var(--nx-ink) 16%, var(--nx-line));
+  --nx-fg: var(--nx-ink);
+  --nx-fg-dim: var(--nx-muted);
+  --nx-fg-3: var(--nx-ink-45);
+  --nx-info: var(--nx-brand);
+  --nx-warn: var(--nx-state-warn);
+  --nx-fail: var(--nx-state-fail);
+
+  --sans: var(--nx-font-sans);
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", "Geist Mono", Menlo, monospace;
+
+  --deep: var(--nx-bg-0);
+  --bg: var(--nx-bg-1);
+  --card: var(--nx-bg-2);
+  --raised: var(--nx-bg-3);
+  --line: var(--nx-border);
+  --line-strong: var(--nx-border-strong);
+  --text: var(--nx-fg);
+  --text-2: var(--nx-fg-dim);
+  --text-3: var(--nx-fg-3);
+  --accent: var(--nx-accent);
+  --pos: var(--nx-ok);
+  --neg: var(--nx-fail);
+
+  --r-tag: var(--nx-radius-btn-sm);
+  --r-ctrl: var(--nx-radius-btn);
+  --r-card: var(--nx-radius-card);
+  --r-panel: var(--nx-radius-card);
+
+  --ease: var(--nx-ease);
+  --dur: var(--nx-dur);
+  --shadow-card: var(--nx-shadow-card);
+
+  --rail-w: 264px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 14px/20px var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2 { margin: 0; font-weight: 500; letter-spacing: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+table { border-collapse: collapse; }
+
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-3); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- shell */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  min-height: 100%;
+}
+
+
+.rail {
+  background: var(--deep);
+  border-right: 1px solid var(--line);
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; height: 36px; }
+
+.brand-mark {
+  width: 10px; height: 10px; border-radius: 2px;
+  background: var(--nx-brand);
+}
+
+.brand-name { font-size: 16px; font-weight: 500; }
+
+.rail-section { display: flex; flex-direction: column; min-height: 0; }
+.rail-label { font-size: 12px; line-height: 16px; color: var(--text-3); margin-bottom: 8px; }
+
+.run-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+
+.run-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-ctrl);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color var(--nx-dur) var(--nx-ease), color var(--nx-dur) var(--nx-ease);
+}
+
+.run-item:hover { background: var(--nx-warm); color: var(--text); }
+.run-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.run-item[aria-current="true"] {
+  background: var(--nx-paper);
+  color: var(--text);
+  box-shadow: var(--nx-shadow-ring), inset 2px 0 0 var(--nx-brand);
+}
+
+.run-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-item-count { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+
+.rail-foot { margin-top: auto; }
+.link-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); }
+
+/* ---------------------------------------------------------------- lamps */
+
+.lamp {
+  width: 8px; height: 8px; border-radius: 50%;
+  display: inline-block; flex: none;
+  background: transparent;
+  border: 1.5px solid var(--text-3);
+}
+.lamp-live, .lamp-working { background: var(--accent); border-color: var(--accent); }
+.lamp-done, .lamp-ok { background: var(--pos); border-color: var(--pos); }
+.lamp-failed, .lamp-fail { background: var(--neg); border-color: var(--neg); }
+.lamp-waiting, .lamp-blocked, .lamp-warn { background: transparent; border-color: var(--nx-warn); }
+.lamp-verifying { background: var(--text-2); border-color: var(--text-2); }
+.lamp-idle, .lamp-info { background: transparent; border-color: var(--text-3); }
+.lamp-off { background: transparent; border-color: var(--line-strong); }
+
+/* No loops. A working agent is a filled brand dot with the word beside it;
+   nothing breathes, so nothing competes with the one motion slot. */
+
+/* ---------------------------------------------------------------- main */
+
+.main {
+  min-width: 0;
+  padding: 0 32px 64px;
+  max-width: 1600px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 24px;
+  min-height: 60px;
+  padding: 16px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar-id h1 { font-size: 28px; line-height: 1.15; }
+.meta-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 13px; }
+
+.chip {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-tag);
+  font-family: var(--mono); font-size: 12px; color: var(--text-2);
+}
+.chip-live { border-color: color-mix(in srgb, var(--nx-accent) 40%, transparent); color: var(--accent); }
+
+.topbar-controls { display: flex; align-items: center; gap: 12px; flex: none; }
+
+.btn {
+  height: var(--nx-btn-h); padding: 0 16px;
+  border: 1px solid var(--line); border-radius: var(--r-ctrl);
+  background: var(--nx-paper); color: var(--text);
+  box-shadow: var(--nx-shadow-ring);
+  cursor: pointer;
+  transition: background-color var(--nx-dur) var(--nx-ease), border-color var(--nx-dur) var(--nx-ease);
+}
+.btn:hover { background: var(--nx-tint); border-color: var(--line-strong); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:active { transform: scale(0.99); }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+
+.btn-primary {
+  background: var(--nx-ink); color: var(--nx-paper); border-color: transparent;
+}
+/* The site's dark CTA: ink ground, paper type; hover lifts, it does not recolour. */
+.btn-primary:hover { background: var(--nx-ink); box-shadow: var(--nx-shadow-lift); }
+
+.btn-small { height: var(--nx-btn-h-sm); padding: 0 12px; font-size: 13px; border-radius: var(--nx-radius-btn-sm); }
+
+.icon-btn {
+  width: 28px; height: 28px; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: transparent; color: var(--text-2); cursor: pointer;
+  transition: color var(--nx-dur) var(--nx-ease), background-color var(--nx-dur) var(--nx-ease);
+}
+.icon-btn:hover { color: var(--text); background: var(--raised); }
+.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* switch */
+
+.switch { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+
+.switch .track {
+  width: 40px; height: 24px; flex: none;
+  border-radius: 12px;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  display: flex; align-items: center; padding: 2px;
+  transition: background-color var(--nx-dur) var(--nx-ease), border-color var(--nx-dur) var(--nx-ease);
+}
+
+.switch .knob {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--text-3);
+  transition: transform var(--nx-dur) var(--nx-ease), background-color var(--nx-dur) var(--nx-ease);
+}
+
+.switch input:checked + .track { background: var(--nx-ink); border-color: var(--nx-ink); }
+.switch input:checked + .track .knob { transform: translateX(16px); background: var(--nx-paper); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.switch-text { display: flex; flex-direction: column; gap: 2px; }
+.switch-name { font-size: 14px; }
+.switch-hint { font-size: 12px; line-height: 16px; color: var(--text-3); max-width: 232px; }
+
+/* ---------------------------------------------------------------- stats */
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+
+.stat {
+  background: var(--nx-surface);
+  border-radius: var(--r-card);
+  box-shadow: var(--nx-shadow-card);
+  padding: 20px;
+  min-height: 112px;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+
+.stat-label { font-size: 13px; color: var(--text-3); }
+.stat-figure {
+  font-family: var(--mono); font-size: var(--nx-fs-stat); line-height: 1; font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.stat-sub { font-size: 13px; color: var(--text-3); }
+.stat-sub.is-pos { color: var(--pos); }
+.stat-sub.is-attention { color: var(--nx-warn); }
+
+/* ---------------------------------------------------------------- panels */
+
+.grid-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 12px; }
+
+.panel {
+  background: var(--nx-surface);
+  border-radius: var(--r-panel);
+  box-shadow: var(--nx-shadow-card);
+  padding: 20px;
+  min-width: 0;
+}
+
+.panel-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 16px; margin-bottom: 20px;
+}
+.panel-head h2 { font-size: 15px; }
+.panel-note { font-size: 12px; color: var(--text-3); }
+.panel-head-actions { display: flex; align-items: center; gap: 8px; }
+
+/* ------------------------------------------------- chain of command */
+
+.chain-wrap { position: relative; min-height: 300px; }
+
+.chain-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.chain-lines path { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+.chain-lines path.is-active { stroke: color-mix(in srgb, var(--nx-accent) 55%, transparent); }
+
+.chain { position: relative; display: flex; flex-direction: column; gap: 40px; }
+
+.tier { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+
+.node {
+  position: relative;
+  width: 196px;
+  padding: 12px;
+  background: var(--nx-paper);
+  border: 1px solid var(--line);
+  border-radius: var(--nx-radius-chip);
+  cursor: pointer;
+  text-align: left;
+  display: flex; flex-direction: column; gap: 8px;
+  transition: border-color var(--nx-dur) var(--nx-ease), background-color var(--nx-dur) var(--nx-ease);
+}
+.node:hover { border-color: var(--line-strong); background: var(--nx-tint); }
+.node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.node.is-commander { width: 232px; background: var(--nx-tint); border-color: var(--line-strong); }
+.node.is-waiting { border-color: color-mix(in srgb, var(--nx-warn) 50%, transparent); }
+.node.is-selected { border-color: var(--accent); }
+
+.node-top { display: flex; align-items: center; gap: 8px; }
+.node-name {
+  font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0;
+}
+.node-role { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+.node-task {
+  font-size: 13px; line-height: 18px; color: var(--text-2);
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+  min-height: 36px;
+}
+.node-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--mono); font-size: 12px; color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.chain-empty, .empty { color: var(--text-3); font-size: 13px; padding: 24px 0; }
+
+/* ------------------------------------------------- dispatch */
+
+.dispatch { display: flex; flex-direction: column; gap: 8px; }
+
+.dispatch-item {
+  border: 1px solid var(--line);
+  border-radius: var(--nx-radius-chip);
+  padding: 12px;
+  background: var(--nx-paper);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.dispatch-item.is-risky { border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
+
+.dispatch-top {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 12px; color: var(--text-3);
+}
+.dispatch-tag { color: var(--nx-warn); }
+.dispatch-q { font-size: 14px; line-height: 20px; }
+.dispatch-detail { font-size: 13px; line-height: 18px; color: var(--text-3); }
+.dispatch-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ------------------------------------------------- roster */
+
+.table-wrap { overflow-x: auto; }
+.roster { width: 100%; font-size: 14px; }
+
+.roster th {
+  text-align: left; font-weight: 400; font-size: 12px; line-height: 16px;
+  color: var(--text-3); padding: 0 12px 10px; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.roster th.num { text-align: right; }
+
+.roster td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.roster tbody tr:last-child td { border-bottom: 0; }
+.roster tbody tr { transition: background-color var(--nx-dur) var(--nx-ease); }
+.roster tbody tr:hover { background: var(--raised); }
+.roster tbody tr.is-waiting { background: color-mix(in srgb, var(--nx-warn) 6%, transparent); }
+
+.who { display: flex; align-items: center; gap: 10px; }
+.who-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.who-title { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+/* Which model the agent runs on. A fact, so it stays under the title and out
+   of the way; never colour coded, never a badge. */
+.who-model { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+.dl-val.is-mono { font-family: var(--mono); color: var(--text-2); }
+
+.col-who { width: 220px; }
+.col-to { width: 160px; }
+.col-eta, .col-beat { width: 104px; }
+.col-act { width: 72px; }
+
+.cell-task { color: var(--text-2); }
+.cell-note { display: block; margin-top: 4px; font-size: 13px; color: var(--text-3); }
+
+.eta-late { color: var(--nx-warn); }
+
+/* ------------------------------------------------- log */
+
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+
+.log-row {
+  display: grid; grid-template-columns: 76px 8px minmax(0, 1fr);
+  gap: 12px; align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.log-row:last-child { border-bottom: 0; }
+.log-time { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+.log-msg { color: var(--text-2); min-width: 0; overflow-wrap: anywhere; }
+.log-row.is-ok .log-msg { color: var(--text); }
+.log-row.is-warn .log-msg { color: var(--nx-warn); }
+.log-row.is-fail .log-msg { color: var(--neg); }
+
+/* ------------------------------------------------- drawer */
+
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 420px; max-width: 92vw;
+  background: var(--nx-paper);
+  border-left: 1px solid var(--line);
+  box-shadow: var(--nx-shadow-lift);
+  display: flex; flex-direction: column;
+  z-index: 20;
+}
+
+.drawer-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  padding: 20px; border-bottom: 1px solid var(--line);
+}
+.drawer-name { font-size: 18px; }
+.drawer-title { font-size: 12px; margin-top: 4px; }
+
+.drawer-body { padding: 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 24px; }
+.drawer-body .empty { padding: 4px 0; }
+
+.dl { display: flex; flex-direction: column; gap: 10px; }
+.dl-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; font-size: 13px; }
+.dl-key { color: var(--text-3); }
+.dl-val { min-width: 0; overflow-wrap: anywhere; }
+
+.sub-head { font-size: 12px; color: var(--text-3); margin-bottom: 10px; }
+
+.thread { display: flex; flex-direction: column; gap: 12px; }
+.thread-item { border-left: 1px solid var(--line-strong); padding-left: 12px; }
+.thread-item.is-order { border-left-color: color-mix(in srgb, var(--nx-accent) 50%, transparent); }
+.thread-kind { font-family: var(--mono); font-size: 12px; color: var(--text-3); margin-bottom: 4px; }
+.thread-q { font-size: 13px; line-height: 18px; }
+.thread-a { font-size: 13px; line-height: 18px; color: var(--text-2); margin-top: 6px; }
+.thread-pending { font-family: var(--mono); font-size: 12px; color: var(--nx-warn); margin-top: 6px; }
+
+.chiplist { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.report-item { border-left: 1px solid var(--line-strong); padding-left: 12px; }
+.report-sum { font-size: 13px; line-height: 18px; }
+.report-meta { font-family: var(--mono); font-size: 12px; color: var(--text-3); margin-top: 4px; }
+.report-meta.is-accepted { color: var(--pos); }
+.report-meta.is-rejected { color: var(--neg); }
+
+.drawer-ask { padding: 20px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.field-label { font-size: 12px; color: var(--text-3); }
+
+.drawer-ask textarea {
+  background: var(--card); border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctrl); padding: 10px 12px; resize: vertical;
+  font-size: 14px; line-height: 20px;
+}
+.drawer-ask textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* segmented control */
+
+.segmented {
+  display: inline-flex; padding: 2px; gap: 2px;
+  background: var(--card); border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctrl);
+  width: fit-content;
+}
+.segmented button {
+  height: 26px; padding: 0 12px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-3); cursor: pointer;
+  font-size: 13px;
+  transition: background-color var(--nx-dur) var(--nx-ease), color var(--nx-dur) var(--nx-ease);
+}
+.segmented button:hover { color: var(--text-2); }
+.segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.segmented button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
+
+/* ------------------------------------------------- responsive */
+
+@media (max-width: 1180px) {
+  .grid-two { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: static; height: auto; border-bottom: 1px solid var(--line); flex-direction: row; align-items: center; gap: 16px; overflow-x: auto; }
+  .rail-section { flex: 1; min-width: 0; }
+  .rail-label { display: none; }
+  .run-list { flex-direction: row; }
+  .run-item { width: 200px; flex: none; }
+  .rail-foot { margin: 0; }
+  .main { padding: 0 16px 48px; }
+  .topbar { flex-direction: column; align-items: flex-start; }
+}
+
+/* The command wall (the radial view and /wall) was removed in run 3. What it
+   shared with the rest of the dashboard stays: .sr-only and the unit family. */
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* ---- the unit family ---- */
+
+.unit-plate {
+  /* One step above --raised: a unit has to sit on the field as an object,
+     not hang behind it as a watermark. The weight comes from the body, the
+     way a lit object reads. */
+  fill: var(--nx-bg-4);
+  stroke: color-mix(in srgb, var(--nx-accent) 34%, transparent);
+  transition: stroke var(--nx-dur) var(--nx-ease), fill var(--nx-dur) var(--nx-ease);
+}
+.unit-highlight { stroke: color-mix(in srgb, var(--nx-soft) 18%, transparent); fill: none; }
+.unit-pip { fill: var(--text-2); }
+.unit-ring { stroke: var(--line-strong); }
+.unit-antenna line { stroke: var(--line-strong); }
+.unit-antenna rect { fill: var(--text-3); }
+.unit-shadow { fill: color-mix(in srgb, var(--nx-ink) 8%, transparent); }
+
+.unit-visor { transition: fill var(--nx-dur) var(--nx-ease); }
+.unit-visor.is-working { fill: var(--accent); stroke: none; }
+.unit-visor.is-verifying { fill: var(--text); stroke: none; }
+.unit-visor.is-waiting { fill: none; stroke: var(--nx-warn); }
+.unit-visor.is-done { fill: var(--pos); stroke: none; }
+.unit-visor.is-failed { fill: var(--neg); stroke: none; }
+.unit-visor.is-idle { fill: none; stroke: var(--text-3); }
+
+
+.unit-brackets { stroke: var(--line-strong); }
+.unit-brackets.is-focused { stroke: var(--accent); }
+
+.unit-inline { display: block; flex: none; }
+
+/* Link styled as a control, and the leader headcount in the chain nodes. */
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.node-count { font-variant-numeric: tabular-nums; }
+.node-count.is-stalled { color: var(--nx-warn); }
+
+/* ---- touch sizes on a phone ----
+   Every control in the shared chrome gets a 44px hit area below 860px. */
+@media (max-width: 860px) {
+  .btn, .run-item, .segmented button { min-height: 44px; }
+  .btn-small { min-height: 44px; }
+  .icon-btn { width: 44px; height: 44px; }
+  .switch .track { margin: 10px 0; }
+  .who-model { font-size: 12px; }
+}
+
+/* r3-plain (staff-plain): the technical half of a line, behind a disclosure. */
+.plain-detail { margin-top: 4px; font-size: var(--nx-fs-body-sm); color: var(--nx-ink-70); }
+.plain-detail > summary { cursor: pointer; color: var(--nx-brand-text); min-height: 24px; display: inline-flex; align-items: center; }
+.plain-detail > summary:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; border-radius: 4px; }
+.plain-detail-text, .plain-detail-raw { margin: 4px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 18px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.plain-detail-raw > span { font-family: var(--nx-font-sans); color: var(--nx-muted); }
+.ob-ev-msg > p { margin: 0; }
+/* The agent panel's four answers, above the tabs. */
+.apanel-plain { display: grid; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--nx-line); }
+.apanel-q { margin: 0; font-size: 12px; color: var(--nx-muted); }
+.apanel-a { margin: 2px 0 0; font-size: var(--nx-fs-body-sm); line-height: 21px; color: var(--nx-ink); }
+.apanel-plain { flex-shrink: 0; }
+.apanel-plain .order { margin-top: 8px; padding: 12px; gap: 8px; }
+.apanel-plain .order-field { flex: 0 0 auto; }
+.apanel-plain .order-field textarea { min-height: 64px; }
+/* The Overview tab opens with who the person is, in plain sentences. */
+.apanel-person { display: grid; gap: 8px; padding: 0 0 14px; border-bottom: 1px solid var(--nx-line); margin-bottom: 14px; }
+.apanel-person-lede { margin: 0; font-size: var(--nx-fs-body); line-height: 22px; color: var(--nx-ink); }
+.apanel-person-line { margin: 0; font-size: var(--nx-fs-body-sm); line-height: 20px; color: var(--nx-ink); }
+.apanel-person-note { margin: 4px 0 0; font-size: 12px; color: var(--nx-muted); font-style: italic; }
+/* A skill reads as what the person is good at, with the disk path tucked into the disclosure. */
+.skill-list { display: grid; gap: 10px; padding: 0; margin: 10px 0 0; list-style: none; }
+.skill-list li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--nx-line); border-radius: 6px; background: var(--nx-surface); }
+.skill-list li.is-missing { border-style: dashed; opacity: 0.85; }
+.skill-name { font-size: 13px; font-weight: 500; color: var(--nx-ink); }
+.skill-desc { font-size: 12px; line-height: 18px; color: var(--nx-muted); }
+.skill-desc-missing { font-style: italic; }
+/* With the four answers on top, the whole panel scrolls as one, so the tabs are never squeezed to nothing. */
+.adetail { overflow-y: auto; }
+.adetail > * { flex-shrink: 0; }
+.adetail > .drawer-body { flex: 0 0 auto; overflow: visible; }

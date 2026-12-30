@@ -1,0 +1,21 @@
+node_modules/
+.next/
+dist/
+*.log
+.DS_Store
+
+# Screenshots stay on disk, out of git (Rafiul, ask-my7th865-cs03, 29 Dec)
+runs/2026-12-28-army-command-center-complete-it/**/*.png
+design-system/**/*.png
+# Throwaway proof runs: kept on disk until Rafiul approves deleting them
+runs/*-throwaway/
+# Build output
+dashboard/tsconfig.tsbuildinfo
+
+# Scratch dashboards (scripts/scratch-dev.mjs) keep their own build + tsconfig
+dashboard/.next-scratch-*/
+dashboard/.tsconfig.scratch-*.json
+
+# Runs are your own data, not the system. run:new creates this.
+runs/*
+!runs/.gitkeep

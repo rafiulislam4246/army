@@ -1,0 +1,656 @@
+{
+  "about": "The company above runs: departments and the employees in each. A run assigns an employee by id.",
+  "departments": [
+    {
+      "id": "executive",
+      "name": "Executive",
+      "floor": 1,
+      "designations": [
+        {
+          "slug": "chief-of-staff",
+          "name": "Chief of Staff",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "delivery-manager",
+          "name": "Delivery Manager",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "function-head",
+          "name": "Function Head",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "chief-operating-officer",
+          "name": "Chief Operating Officer",
+          "scale": "Lux",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "finance-and-accounting",
+      "name": "Finance and Accounting",
+      "floor": 2,
+      "designations": [
+        {
+          "slug": "controller",
+          "name": "Controller / Finance Lead",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "project-accountant",
+          "name": "Project Accountant / Cost Controller",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "budget-analyst",
+          "name": "Budget Analyst",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "cost-estimator",
+          "name": "Cost Estimator",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "financial-analyst",
+          "name": "Financial Analyst",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "bookkeeping",
+          "name": "Bookkeeping / Billing Clerk",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "payroll-and-timekeeping-clerk",
+          "name": "Payroll and Timekeeping Clerk",
+          "scale": "N/T",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "sales",
+      "name": "Sales",
+      "floor": 3,
+      "designations": [
+        {
+          "slug": "sales-manager",
+          "name": "Sales Manager",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "account-executive",
+          "name": "Account Executive / Deal Closer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "sales-engineer",
+          "name": "Sales Engineer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "sales-development-rep",
+          "name": "Sales Development Rep / Lead Acquisition",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "sales-operations",
+          "name": "Sales Operations / RevOps Analyst",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "proposal",
+          "name": "Proposal / Bid Writer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "order-clerk",
+          "name": "Order Clerk",
+          "scale": "N/T",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "marketing",
+      "name": "Marketing",
+      "floor": 4,
+      "designations": [
+        {
+          "slug": "marketing-manager",
+          "name": "Marketing Manager",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "advertising-and-promotions-manager",
+          "name": "Advertising and Promotions Manager",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "market-research-analyst",
+          "name": "Market Research Analyst",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "search-marketing-strategist",
+          "name": "Search Marketing Strategist",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "content-writer",
+          "name": "Content Writer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "editor",
+          "name": "Editor",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "proofreader",
+          "name": "Proofreader / Copy Marker",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "public-relations-manager",
+          "name": "Public Relations Manager",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "public-relations-specialist",
+          "name": "Public Relations Specialist",
+          "scale": "Lux",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "business-development",
+      "name": "Business Development",
+      "floor": 5,
+      "designations": [
+        {
+          "slug": "business-development-manager",
+          "name": "Business Development Manager",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "partnerships-lead",
+          "name": "Partnerships Lead",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "agent",
+          "name": "Agent / Business Manager",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "market-entry-analyst",
+          "name": "Market Entry Analyst",
+          "scale": "LB",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "name": "Product",
+      "floor": 6,
+      "designations": [
+        {
+          "slug": "head-of-product",
+          "name": "Head of Product",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "product-manager",
+          "name": "Product Manager",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "systems-analyst",
+          "name": "Systems Analyst / Product Owner",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "technical-writer",
+          "name": "Technical Writer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "user-researcher",
+          "name": "User Researcher",
+          "scale": "Lux",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "engineering",
+      "name": "Engineering",
+      "floor": 7,
+      "designations": [
+        {
+          "slug": "engineering-manager",
+          "name": "Engineering Manager",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "architect",
+          "name": "Architect / Technical Head",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "software-developer",
+          "name": "Software Developer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "web-developer",
+          "name": "Web Developer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "database-architect",
+          "name": "Database Architect",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "systems-administrator",
+          "name": "Systems Administrator / SRE",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "qa-analyst-and-tester",
+          "name": "QA Analyst and Tester",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "information-security-analyst",
+          "name": "Information Security Analyst",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "penetration-tester",
+          "name": "Penetration Tester",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "it-project-manager",
+          "name": "IT Project Manager",
+          "scale": "Lux",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "design",
+      "name": "Design",
+      "floor": 8,
+      "designations": [
+        {
+          "slug": "art-director",
+          "name": "Art Director",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "web-and-digital-interface-designer",
+          "name": "Web and Digital Interface Designer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "graphic-designer",
+          "name": "Graphic Designer",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "motion",
+          "name": "Motion / Video Editor",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "design-reviewer",
+          "name": "Design Reviewer",
+          "scale": "LB",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "data-and-analytics",
+      "name": "Data and Analytics",
+      "floor": 9,
+      "designations": [
+        {
+          "slug": "analytics-lead",
+          "name": "Analytics Lead",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "data-scientist",
+          "name": "Data Scientist",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "business-intelligence-analyst",
+          "name": "Business Intelligence Analyst",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "data-engineer",
+          "name": "Data Engineer / Data Warehousing Specialist",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "statistician",
+          "name": "Statistician",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "operations-research-analyst",
+          "name": "Operations Research Analyst",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "statistical-assistant",
+          "name": "Statistical Assistant",
+          "scale": "LB",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "customer-success-and-support",
+      "name": "Customer Success and Support",
+      "floor": 10,
+      "designations": [
+        {
+          "slug": "support-manager",
+          "name": "Support Manager",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "customer-success-manager",
+          "name": "Customer Success Manager",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "customer-service-representative",
+          "name": "Customer Service Representative",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "technical-support-specialist",
+          "name": "Technical Support Specialist",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "onboarding",
+          "name": "Onboarding / Training Specialist",
+          "scale": "Lux",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "name": "Operations",
+      "floor": 11,
+      "designations": [
+        {
+          "slug": "general-and-operations-manager",
+          "name": "General and Operations Manager",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "quality-control-systems-manager",
+          "name": "Quality Control Systems Manager",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "logistician",
+          "name": "Logistician",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "purchasing-manager",
+          "name": "Purchasing Manager",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "purchasing-agent",
+          "name": "Purchasing Agent",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "production-planning-and-expediting-clerk",
+          "name": "Production, Planning and Expediting Clerk",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "management-analyst",
+          "name": "Management Analyst",
+          "scale": "Lux",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "people-hr",
+      "name": "People / HR",
+      "floor": 12,
+      "designations": [
+        {
+          "slug": "human-resources-manager",
+          "name": "Human Resources Manager",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "hr-specialist",
+          "name": "HR Specialist",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "training-and-development-manager",
+          "name": "Training and Development Manager",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "training-and-development-specialist",
+          "name": "Training and Development Specialist",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "compensation-benefits-and-job-analysis-specialist",
+          "name": "Compensation, Benefits and Job Analysis Specialist",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "human-resources-assistant",
+          "name": "Human Resources Assistant",
+          "scale": "N/T",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "legal-and-compliance",
+      "name": "Legal and Compliance",
+      "floor": 13,
+      "designations": [
+        {
+          "slug": "general-counsel",
+          "name": "General Counsel / Lawyer",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "compliance-manager",
+          "name": "Compliance Manager",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "compliance-officer",
+          "name": "Compliance Officer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "regulatory-affairs-specialist",
+          "name": "Regulatory Affairs Specialist",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "internal-auditor",
+          "name": "Internal Auditor",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "financial-risk-specialist",
+          "name": "Financial Risk Specialist",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "security-management-specialist",
+          "name": "Security Management Specialist",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "paralegal",
+          "name": "Paralegal",
+          "scale": "Lux",
+          "role": true
+        }
+      ]
+    },
+    {
+      "id": "administration-front-office",
+      "name": "Administration / Front office",
+      "floor": 14,
+      "designations": [
+        {
+          "slug": "administrative-services-manager",
+          "name": "Administrative Services Manager",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "executive-secretary",
+          "name": "Executive Secretary / Executive Administrative Assistant",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "receptionist-and-information-clerk",
+          "name": "Receptionist and Information Clerk",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "office-clerk-general",
+          "name": "Office Clerk, General",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "document-management-specialist",
+          "name": "Document Management Specialist",
+          "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "meeting-convention-and-event-planner",
+          "name": "Meeting, Convention and Event Planner",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "data-entry-keyer",
+          "name": "Data Entry Keyer",
+          "scale": "N/T",
+          "role": true
+        },
+        {
+          "slug": "switchboard-operator",
+          "name": "Switchboard Operator",
+          "scale": "N/T",
+          "role": true
+        }
+      ]
+    }
+  ],
+  "employees": []
+}

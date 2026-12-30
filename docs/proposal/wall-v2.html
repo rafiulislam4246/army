@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Command wall — proposed</title>
+<style>
+:root{
+  --deep:#0f0f10; --bg:#141415; --card:#19191b; --raised:#202023; --line:#27272a; --line2:#34343a;
+  --ink:#ededee; --mid:#96969b; --dim:#636368;
+  --ember:#e08b2f; --ok:#4cc38a; --bad:#e5484d;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:-apple-system,"SF Pro Text",Inter,system-ui,sans-serif;
+  --cW:360px;      /* identity column */
+  --eW:120px;      /* lands-in column */
+  --aW:132px;      /* report column  */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--deep);color:var(--ink);font:13px/1.45 var(--sans);height:100vh;overflow:hidden;
+  -webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+.k{font:10px/1 var(--mono);letter-spacing:.15em;color:var(--dim);text-transform:uppercase}
+
+/* ── top ─────────────────────────────────────────── */
+.top{display:flex;align-items:flex-end;justify-content:space-between;
+  padding:20px 28px 17px;border-bottom:1px solid var(--line)}
+.run-n{font:500 19px/1.2 var(--sans);letter-spacing:-.012em;margin-top:8px}
+.run-meta{display:flex;gap:22px;margin-top:10px;font:11px/1 var(--mono);color:var(--mid)}
+.run-meta b{color:var(--ink);font-weight:400}
+.stats{display:flex;gap:38px;text-align:right}
+.stat-v{font:300 32px/1 var(--mono);margin-top:10px;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.stat-v.em{color:var(--ember)} .stat-v.q{color:#55555b}
+.stat-s{font:10px/1 var(--mono);color:var(--dim);margin-top:8px}
+
+/* ── board ───────────────────────────────────────── */
+.board{flex:1;display:flex;min-height:0}
+.chain{flex:1;display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+
+.hd{display:flex;align-items:center;height:32px;border-bottom:1px solid var(--line)}
+.hd>*{flex:none}
+.c-who{width:var(--cW);padding-left:28px}
+.c-lane{flex:1;min-width:0;padding:0 24px 0 10px}
+.c-eta{width:var(--eW)} .c-ask{width:var(--aW);padding-right:28px}
+
+.rows{flex:1;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;flex:1;min-height:0;border-bottom:1px solid #1d1d20;position:relative}
+.row:last-child{border-bottom:none}
+.row:hover{background:#171719}
+.row.sel{background:#1b1b1e}
+.row.sel:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--ember)}
+.row.flag:after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--bad);opacity:.8}
+
+.who{width:var(--cW);flex:none;display:flex;align-items:center;gap:15px;padding-left:28px}
+.nm{min-width:0}
+.nm .n{font:500 13.5px/1.3 var(--sans);letter-spacing:-.006em;display:flex;align-items:center;gap:8px}
+.nm .t{font:11px/1.3 var(--mono);color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.mdl{font:9px/1 var(--mono);letter-spacing:.09em;color:var(--dim);border:1px solid var(--line2);
+  border-radius:2px;padding:3px 5px;text-transform:uppercase;flex:none}
+
+.lane{flex:1;min-width:0;height:32px;position:relative;margin:0 24px 0 10px}
+.seg{position:absolute;top:10px;height:12px;border-radius:1px}
+.seg.work{background:#7a4f1e}
+.seg.done{background:#2a5e46}
+.seg.wait{background:repeating-linear-gradient(135deg,#2b2b2f 0 3px,#1f1f22 3px 6px)}
+.seg.idle{background:#1b1b1e}
+.tick{position:absolute;top:5px;width:2px;height:22px;border-radius:1px;background:var(--mid)}
+.tick.rej{background:var(--bad)} .tick.ok{background:var(--ok)}
+.lane-now{position:absolute;right:0;top:2px;bottom:2px;width:1px;background:#3c3c41}
+
+.eta{width:var(--eW);flex:none;font:11.5px/1 var(--mono);color:var(--mid);font-variant-numeric:tabular-nums}
+.eta .s{display:block;color:var(--dim);font-size:10px;margin-top:5px}
+.ask{width:var(--aW);flex:none;padding-right:28px}
+.askbtn{font:10px/1 var(--mono);letter-spacing:.07em;color:var(--dim);background:transparent;
+  border:1px solid #2c2c31;border-radius:3px;padding:8px 10px;cursor:pointer;text-transform:uppercase}
+.row:hover .askbtn{border-color:#45454b;color:var(--ink)}
+.askbtn.live{border-color:var(--ember);color:var(--ember)}
+
+.axis{display:flex;height:26px;align-items:center;border-top:1px solid var(--line)}
+.axis .ax{flex:1;position:relative;margin:0 24px 0 10px;font:10px/1 var(--mono);color:var(--dim)}
+.axis .ax i{position:absolute;font-style:normal;transform:translateX(-50%)}
+
+/* ── side ────────────────────────────────────────── */
+.side{width:440px;flex:none;display:flex;flex-direction:column;background:var(--bg);min-height:0}
+.sb{padding:17px 22px 18px;border-bottom:1px solid var(--line);flex:none}
+.sb-n{font:500 15px/1.2 var(--sans);margin-top:10px;display:flex;align-items:center;gap:9px}
+.sb-t{font:11px/1.5 var(--mono);color:var(--mid);margin-top:8px}
+.kv{display:flex;gap:16px;font:11px/1 var(--mono);color:var(--dim);margin-top:13px;flex-wrap:wrap}
+.kv b{color:var(--mid);font-weight:400}
+.split{display:flex;height:5px;border-radius:1px;overflow:hidden;margin-top:15px;background:#1f1f22}
+.split-l{display:flex;gap:15px;margin-top:9px;font:10px/1 var(--mono);color:var(--dim)}
+.split-l u{text-decoration:none;display:inline-block;width:6px;height:6px;border-radius:1px;margin-right:6px}
+
+.rep{flex:1;min-height:0;overflow:hidden;padding:17px 22px 0;display:flex;flex-direction:column}
+.rep-h{display:flex;justify-content:space-between;flex:none}
+.verdict{display:flex;align-items:baseline;gap:10px;margin:15px 0 4px;flex:none}
+.verdict s{text-decoration:none;color:var(--ok);font:300 24px/1 var(--mono);font-variant-numeric:tabular-nums}
+.verdict em{font-style:normal;font:10px/1.5 var(--mono);color:var(--dim);letter-spacing:.05em}
+.finds{flex:1;min-height:0;overflow:hidden}
+.find{border-top:1px solid #212124;padding:11px 0}
+.find .f1{font:12px/1.45 var(--sans)}
+.find .f2{font:10px/1.5 var(--mono);color:var(--dim);margin-top:6px}
+.sev{display:inline-block;width:5px;height:5px;border-radius:50%;margin-right:9px;vertical-align:1.5px}
+.sev.hi{background:var(--bad)} .sev.me{background:var(--ember)} .sev.lo{background:#4e4e55}
+.more{font:10px/1 var(--mono);color:var(--dim);padding:11px 0;border-top:1px solid #212124}
+
+.askbar{border-top:1px solid var(--line);padding:14px 22px;display:flex;gap:10px;flex:none}
+.askin{flex:1;background:var(--card);border:1px solid #2c2c31;border-radius:4px;
+  padding:11px 12px;font:12px/1 var(--sans);color:var(--dim)}
+.send{background:var(--ember);color:#121213;border:none;border-radius:4px;padding:11px 16px;
+  font:600 11px/1 var(--mono);letter-spacing:.08em;cursor:pointer;text-transform:uppercase}
+
+/* ── handoffs ────────────────────────────────────── */
+.hand{height:268px;flex:none;border-top:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg)}
+.hh{display:flex;align-items:center;height:32px;padding:0 28px;border-bottom:1px solid var(--line)}
+.hh .r{margin-left:auto}
+.hrows{flex:1;display:flex;flex-direction:column}
+.h{display:flex;align-items:center;flex:1;padding:0 28px;border-bottom:1px solid #1d1d20;font:12px/1 var(--sans);position:relative}
+.h:last-child{border-bottom:none}
+.h:hover{background:#171719}
+.h.back:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--bad)}
+.h .tm{width:78px;flex:none;font:11px/1 var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
+.h .fl{width:282px;flex:none;display:flex;align-items:center;gap:10px;font:12px/1 var(--mono);color:var(--mid)}
+.h .fl b{color:var(--ink);font-weight:400} .h .fl i{color:#48484e;font-style:normal}
+.tag{font:9px/1 var(--mono);letter-spacing:.1em;padding:6px 8px;border-radius:2px;flex:none;
+  width:172px;text-align:center}
+.tag.rev,.tag.app{background:#1c261f;color:var(--ok);border:1px solid #2a4335}
+.tag.chg{background:#271a1b;color:var(--bad);border:1px solid #452729}
+.tag.asg{background:#1b212c;color:#7ba3d6;border:1px solid #28354c}
+.tag.esc{background:#2a2012;color:var(--ember);border:1px solid #4b3619}
+.h .ms{flex:1;color:var(--mid);padding-left:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h .rd{flex:none;font:10px/1 var(--mono);color:var(--dim);width:64px;text-align:right}
+.h.back .rd{color:var(--bad)}
+
+.lamp{width:6px;height:6px;border-radius:50%;flex:none}
+.lamp.w{background:var(--ember)} .lamp.d{background:var(--ok)} .lamp.i{background:#38383d}
+</style></head>
+<body>
+
+<div class="top">
+  <div>
+    <div class="k">Run</div>
+    <div class="run-n">Ads System audit</div>
+    <div class="run-meta"><span>PHASE <b>running</b></span><span>ELAPSED <b>17m</b></span>
+      <span>EST <b>75m</b></span><span>READ-ONLY <b>held</b></span></div>
+  </div>
+  <div class="stats">
+    <div><div class="k">On duty</div><div class="stat-v">4</div><div class="stat-s">2 queued</div></div>
+    <div><div class="k">Findings</div><div class="stat-v">11</div><div class="stat-s">0 reproduced</div></div>
+    <div><div class="k">Sent back</div><div class="stat-v">1</div><div class="stat-s">round 2 of 3</div></div>
+    <div><div class="k">Waiting on you</div><div class="stat-v q">0</div><div class="stat-s">nothing held</div></div>
+  </div>
+</div>
+
+<div class="board">
+  <div class="chain">
+    <div class="hd">
+      <div class="c-who k">Chain of command</div>
+      <div class="c-lane k">Activity · last 40 minutes</div>
+      <div class="c-eta k">Lands in</div>
+      <div class="c-ask k">Report</div>
+    </div>
+    <div class="rows" id="rows"></div>
+    <div class="axis"><div class="c-who"></div><div class="ax" id="ax"></div>
+      <div class="c-eta"></div><div class="c-ask"></div></div>
+  </div>
+
+  <div class="side">
+    <div class="sb">
+      <div class="k">Reporting to you</div>
+      <div class="sb-n"><span class="lamp d"></span>Backend <span class="mdl">opus</span></div>
+      <div class="sb-t">Convex: schema, rule engine, reports, the numbers</div>
+      <div class="kv"><span><b>reports to</b> Audit head</span><span><b>ran</b> 9m 10s</span><span><b>task</b> t-backend</span></div>
+      <div class="split">
+        <i style="width:58%;background:#7a4f1e"></i><i style="width:21%;background:#2b2b2f"></i>
+        <i style="width:17%;background:#2a5e46"></i><i style="width:4%;background:#1b1b1e"></i></div>
+      <div class="split-l">
+        <span><u style="background:#7a4f1e"></u>Reading 58%</span><span><u style="background:#2b2b2f"></u>Running 21%</span>
+        <span><u style="background:#2a5e46"></u>Writing 17%</span><span><u style="background:#1b1b1e"></u>Idle 4%</span></div>
+    </div>
+    <div class="rep">
+      <div class="rep-h"><span class="k">Report filed 15:22</span><span class="k">to Audit head</span></div>
+      <div class="verdict"><s>11</s><em>FOUND · 10 CONFIRMED · 1 SUSPECTED<br>0 REPRODUCED BY THE HEAD YET</em></div>
+      <div class="finds">
+        <div class="find"><div class="f1"><i class="sev hi"></i>Rule engine divides by a zero-length window</div>
+          <div class="f2">convex/ruleEngine.ts:214 → fake-ctx evaluate → NaN</div></div>
+        <div class="find"><div class="f1"><i class="sev hi"></i>reports.preview counts deleted campaigns in spend</div>
+          <div class="f2">convex/reports.ts:88 → preview($range) → 4 rows over actual</div></div>
+        <div class="find"><div class="f1"><i class="sev me"></i>Schema allows a null accountId on a live sync row</div>
+          <div class="f2">convex/schema.ts:41 → no v.id() guard on adAccounts.ref</div></div>
+        <div class="find"><div class="f1"><i class="sev me"></i>Shopping ingest retries with no backoff ceiling</div>
+          <div class="f2">convex/shopIngest.ts:132 → while(!ok), no attempt cap</div></div>
+        <div class="find"><div class="f1"><i class="sev lo"></i>Dead export left behind by the 2026-11 refactor</div>
+          <div class="f2">convex/lib/legacyRange.ts:7 → zero importers</div></div>
+        <div class="more">6 more · open the full report</div>
+      </div>
+    </div>
+    <div class="askbar">
+      <div class="askin">Ask Backend a question…</div><button class="send">Send</button>
+    </div>
+  </div>
+</div>
+
+<div class="hand">
+  <div class="hh"><span class="k">Handoffs</span>
+    <span class="k r">who told whom, and how many times it came back</span></div>
+  <div class="hrows" id="hrows"></div>
+</div>
+
+<script>
+/* ── robot: one silhouette per tier, read at a glance ── */
+function bot(tier, state){
+  const on   = state==='working', done = state==='done';
+  const sh   = state==='idle' ? '#232327' : '#2f2f35';   // shell
+  const sh2  = state==='idle' ? '#1c1c20' : '#25252a';   // jaw / torso
+  const ed   = state==='idle' ? '#34343a' : '#4c4c55';   // edge
+  const lamp = on ? '#e08b2f' : done ? '#4cc38a' : '#3d3d43';
+  const halo = on ? '<circle cx="22" cy="19" r="11" fill="#e08b2f" opacity=".10"/>' : '';
+  const E = 'stroke="'+ed+'" stroke-width="1.3" stroke-linejoin="round"';
+  let head, crest='', eye;
+  if(tier==='commander'){                      // widest, crowned, full bar
+    head='<path d="M8 10h28a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z"';
+    crest='<path d="M22 3v6" stroke="'+ed+'" stroke-width="1.6"/><circle cx="22" cy="3.4" r="2.6" fill="'+lamp+'"/>';
+    eye='<rect x="12" y="17" width="20" height="4" rx="2" fill="'+lamp+'"/>';
+  }else if(tier==='manager'){                  // square, two posts, split bar
+    head='<path d="M7 10h30v18H7z"';
+    crest='<path d="M14 10V6M30 10V6" stroke="'+ed+'" stroke-width="1.5"/>';
+    eye='<rect x="12" y="17" width="8" height="4" rx="2" fill="'+lamp+'"/>'
+       +'<rect x="24" y="17" width="8" height="4" rx="2" fill="'+lamp+'"/>';
+  }else if(tier==='tech-head'){                // visored, chamfered
+    head='<path d="M7 10h30v12l-5 6H7z"';
+    eye='<rect x="12" y="16" width="20" height="4" rx="1" fill="'+lamp+'"/>';
+  }else if(tier==='qa'){                       // notched, single narrow eye
+    head='<path d="M7 10h30v18H18l-4-4H7z"';
+    eye='<rect x="12" y="16" width="9" height="4" rx="2" fill="'+lamp+'"/>';
+  }else{                                       // staff: plain rounded
+    head='<path d="M9 11h26a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V13a2 2 0 0 1 2-2z"';
+    eye='<rect x="14" y="17" width="12" height="4" rx="2" fill="'+lamp+'"/>';
+  }
+  return '<svg width="54" height="54" viewBox="0 0 44 44" style="flex:none" aria-hidden="true">'
+    + halo + crest + head + ' fill="'+sh+'" '+E+'/>' + eye
+    + '<path d="M14 28h16v6a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="'+sh2+'" '+E+'/>'
+    + '<path d="M9 32h5M30 32h5" stroke="'+ed+'" stroke-width="1.3" stroke-linecap="round"/>'
+    + '</svg>';
+}
+
+const W = 40;
+const A = [
+ {d:0,tier:'commander',n:'Commander',t:'The terminal session — holds the chain',m:'opus',s:'working',
+  eta:'58m left',sub:'beat 1m ago',segs:[['work',0,6],['wait',6,3],['work',9,8]],ticks:[[14,'ok']]},
+ {d:1,tier:'manager',n:'Manager',t:'Scope, dedupe, and the fix plan',m:'sonnet',s:'idle',
+  eta:'queued',sub:'starts after the heads',segs:[['idle',0,17]],ticks:[]},
+ {d:2,tier:'tech-head',n:'Audit head',t:'Reproduces every claimed defect',m:'opus',s:'working',
+  eta:'36m left',sub:'3 to reproduce',segs:[['idle',0,13],['work',13,4]],ticks:[[15,'rej']]},
+ {d:3,tier:'staff',n:'Backend',t:'Convex: schema, rule engine, reports',m:'opus',s:'done',sel:1,
+  eta:'done 9m10s',sub:'11 findings',segs:[['work',0,10],['done',10,5],['idle',15,2]],ticks:[[15,'ok']]},
+ {d:3,tier:'staff',n:'Frontend',t:'Next.js: 36 routes, state, forms',m:'sonnet',s:'working',flag:1,
+  eta:'22m left',sub:'redoing 2 claims',segs:[['work',0,9],['wait',9,2],['work',11,6]],ticks:[[16,'rej']]},
+ {d:3,tier:'staff',n:'Integrations',t:'Google Ads sync, Shopping, webhooks',m:'sonnet',s:'working',
+  eta:'14m left',sub:'reading shopIngest',segs:[['work',0,17]],ticks:[]},
+ {d:2,tier:'qa',n:'Adversary',t:'Tries to knock every accepted finding down',m:'opus',s:'idle',
+  eta:'queued',sub:'needs accepted work',segs:[['idle',0,17]],ticks:[]},
+];
+const IND=[0,20,42,64];
+document.getElementById('rows').innerHTML = A.map(a=>{
+  const segs = a.segs.map(([k,s,l])=>
+     `<i class="seg ${k}" style="left:${s/W*100}%;width:calc(${l/W*100}% - 2px)"></i>`).join('');
+  const tks = a.ticks.map(([t,k])=>`<i class="tick ${k}" style="left:${t/W*100}%"></i>`).join('');
+  return `<div class="row${a.sel?' sel':''}${a.flag?' flag':''}">
+   <div class="who" style="padding-left:${28+IND[a.d]}px">${bot(a.tier,a.s)}
+     <div class="nm"><div class="n"><span class="lamp ${a.s[0]==='w'?'w':a.s==='done'?'d':'i'}"></span>${a.n}
+       <span class="mdl">${a.m}</span></div><div class="t">${a.t}</div></div></div>
+   <div class="lane">${segs}${tks}<i class="lane-now"></i></div>
+   <div class="eta">${a.eta}<span class="s">${a.sub}</span></div>
+   <div class="ask"><button class="askbtn${a.sel?' live':''}">${a.sel?'Reporting':'Ask report'}</button></div>
+  </div>`}).join('');
+document.getElementById('ax').innerHTML =
+  [40,30,20,10,0].map(m=>`<i style="left:${(W-m)/W*100}%">${m?m+'m ago':'now'}</i>`).join('');
+
+const H=[
+ ['15:22','Backend','Audit head','rev','READY_FOR_REVIEW','11 findings — 10 confirmed, 1 suspected limit','',0],
+ ['15:20','Audit head','Frontend','chg','REQUEST_CHANGES','2 claims carry no command output — rerun it and paste the result','2 / 3',1],
+ ['15:18','Frontend','Audit head','rev','READY_FOR_REVIEW','6 route findings on the dashboard shell','',0],
+ ['15:14','Audit head','Frontend','chg','REQUEST_CHANGES','“looks wrong” is not a defect — give me the failing input','1 / 3',1],
+ ['15:13','Manager','Integrations','asg','TASK_ASSIGNED','t-integrations — sync, Shopping, webhook handlers','',0],
+];
+document.getElementById('hrows').innerHTML = H.map(([t,f,to,k,tag,ms,rd,b])=>
+ `<div class="h${b?' back':''}"><div class="tm">${t}</div>
+   <div class="fl"><b>${f}</b><i>──▶</i><b>${to}</b></div>
+   <div class="tag ${k}">${tag}</div><div class="ms">${ms}</div><div class="rd">${rd}</div></div>`).join('');
+</script>
+</body></html>

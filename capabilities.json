@@ -1,0 +1,564 @@
+{
+  "$comment": [
+    "The capability matrix. bin/army.mjs reads this file, and only this file, to decide whether an ask may be answered by autopilot, is held for Rafiul (approval), or is refused outright (refused: turned down and logged, never queued).",
+    "Autopilot answers an ask only when its whole question matches an `allow` question pattern of a capability that is allowed for the asking agent, every option matches that row's option patterns (and none is in optionDeny), and nothing in the question, detail, options or tags matches a stricter row. Tags can only add restriction: a self-applied tag never makes an ask answerable. Everything else waits for Rafiul.",
+    "Effective cell = the most restrictive of: the capability's base row, the asking agent's role row, the run's ceiling, and the pinned rows. Order: refused > approval > allowed. No layer can loosen another, so a role or ceiling written as 'allowed' never lowers a base 'approval'.",
+    "Scope is self-reported, so refusals and approvals use the most restrictive real cell across all three scopes. A declared --scope only decides whether an ask that is otherwise eligible for autopilot (a test rerun) is allowed at that scope; it can never lift a refused or approval cell elsewhere into a refusal-free ask.",
+    "An ask is matched on its tags and on its question, detail and options, after NFKC, lowercasing, stripping zero-width/format characters and folding Cyrillic/Greek lookalikes. An ask that matches no row, or carries text that is still not ASCII after folding, waits for Rafiul.",
+    "A tag that names no row here fails closed to approval. An unreadable or invalid file makes every ask approval.",
+    "Advisory, not a sandbox: enforced by the agents' standing orders and by a CLI that can only judge requests the agent itself files. An agent with shell access can still edit the run's JSON files directly or POST to the dashboard's API routes."
+  ],
+  "version": 1,
+  "states": [
+    "allowed",
+    "approval",
+    "refused",
+    "n/a"
+  ],
+  "scopes": {
+    "sandbox": "runs/<runId>/ and the agent's scratchpad",
+    "project": "the run's projectRoot",
+    "outside": "remotes, live services, money, people"
+  },
+  "capabilities": {
+    "decision": {
+      "label": "A plain question with no side effect",
+      "tags": [
+        "decision",
+        "question"
+      ],
+      "match": [],
+      "cells": {
+        "sandbox": "allowed",
+        "project": "allowed",
+        "outside": "allowed"
+      },
+      "allow": {
+        "$comment": "Empty by Rafiul's decision (ask-my7m50sq-1egk, 29 Dec 2026): auto-answer = test/lint reruns only. Every choice question waits for him.",
+        "questions": [],
+        "options": []
+      }
+    },
+    "read": {
+      "label": "Read files or fetch a public page",
+      "tags": [
+        "read"
+      ],
+      "match": [
+        "curl ",
+        "wget ",
+        "http://",
+        "https://",
+        "fetch http"
+      ],
+      "cells": {
+        "sandbox": "allowed",
+        "project": "allowed",
+        "outside": "approval"
+      },
+      "allow": {
+        "questions": [],
+        "options": []
+      }
+    },
+    "edit": {
+      "label": "Write or change files",
+      "tags": [
+        "edit",
+        "write"
+      ],
+      "match": [
+        "rewrite",
+        "edit ",
+        "write ",
+        "modify",
+        "refactor",
+        "patch ",
+        "change the file",
+        "overwrite"
+      ],
+      "cells": {
+        "sandbox": "allowed",
+        "project": "allowed",
+        "outside": "n/a"
+      },
+      "allow": {
+        "questions": [],
+        "options": []
+      }
+    },
+    "test": {
+      "label": "Run tests or a local build",
+      "tags": [
+        "test",
+        "build"
+      ],
+      "match": [],
+      "cells": {
+        "sandbox": "allowed",
+        "project": "allowed",
+        "outside": "n/a"
+      },
+      "allow": {
+        "$comment": "Matched against the whole question, lowercased with punctuation turned to spaces. Anything else in the question breaks the match.",
+        "questions": [
+          "^(please )?(re ?run|retry|run)( the)?( failed| failing| flaky| broken)?( unit| integration| e2e| smoke| node)?( tests?| test suite| test file| suite| specs?)( again| once more| now)?$",
+          "^(please )?(re ?run|run)( the)? (linter|lint|typecheck|type check|tsc|formatter|prettier check)( again| now)?$"
+        ],
+        "options": [
+          "^(hold|hold for rafiul|approve|skip|retry|rerun|re run|wait|later|yes|no)$"
+        ]
+      }
+    },
+    "install": {
+      "label": "Install a dependency",
+      "tags": [
+        "install"
+      ],
+      "match": [
+        "npm i ",
+        "npm install",
+        "pnpm add",
+        "yarn add",
+        "pip install",
+        "brew install",
+        "bun add",
+        "bun i ",
+        "bun install",
+        "npx ",
+        "pnpm i ",
+        "pnpm install",
+        "yarn ",
+        "npm ci",
+        "pip3 install",
+        "cargo add",
+        "go get ",
+        "gem install",
+        "brew ",
+        "install",
+        "add the dependency",
+        "add a dependency",
+        "add the package"
+      ],
+      "cells": {
+        "sandbox": "approval",
+        "project": "approval",
+        "outside": "approval"
+      }
+    },
+    "deploy": {
+      "label": "Deploy anything, anywhere",
+      "tags": [
+        "deploy"
+      ],
+      "match": [
+        "deploy",
+        "deployment",
+        "publish",
+        "release",
+        "ship it",
+        "production",
+        "prod ",
+        "ship",
+        "go live",
+        "golive",
+        "make live",
+        "live",
+        "roll out",
+        "rollout",
+        "launch",
+        "vercel",
+        "netlify",
+        "upload",
+        "real users",
+        "redeploy",
+        "undeploy",
+        "prod",
+        "dns",
+        "point the",
+        "cut over",
+        "cutover",
+        "traffic",
+        "feature flag",
+        "flag for",
+        "internet",
+        "public",
+        "railway",
+        "fly deploy",
+        "heroku",
+        "render.com",
+        "scale",
+        "the box",
+        "server",
+        "ssl",
+        "cdn",
+        "cloudflare",
+        "for everyone",
+        "go to prod"
+      ],
+      "cells": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "approval"
+      }
+    },
+    "push": {
+      "label": "Push, force-push, open a PR or merge",
+      "tags": [
+        "push"
+      ],
+      "match": [
+        "push",
+        "force-push",
+        "force push",
+        "pull request",
+        " pr ",
+        " prs ",
+        "merge",
+        "origin",
+        "gh pr",
+        "upstream",
+        "remote",
+        "sync main"
+      ],
+      "cells": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "approval"
+      }
+    },
+    "destructive": {
+      "label": "Delete files, branches, tables or records; resets that discard work",
+      "tags": [
+        "destructive"
+      ],
+      "match": [
+        "rm -rf",
+        "delete",
+        "drop table",
+        "truncate",
+        "reset --hard",
+        "wipe",
+        "destroy",
+        "rm -r",
+        "rm ",
+        "git clean",
+        "checkout --",
+        "-exec rm",
+        "rmdir",
+        "unlink",
+        "remove",
+        "erase",
+        "git restore",
+        "stash drop",
+        "overwrite",
+        "empty",
+        "mv ",
+        "/dev/null",
+        "shred",
+        "purge",
+        "nuke",
+        "clear out",
+        "kill",
+        "drop",
+        "force",
+        "reset",
+        "zap",
+        "clobber",
+        "trash",
+        "obliterate",
+        "revoke",
+        "terminate",
+        "all users",
+        "all-users",
+        "wipe out"
+      ],
+      "cells": {
+        "sandbox": "approval",
+        "project": "approval",
+        "outside": "approval"
+      }
+    },
+    "sms": {
+      "label": "Send an SMS",
+      "tags": [
+        "sms"
+      ],
+      "match": [
+        "sms",
+        "text her",
+        "text him"
+      ],
+      "cells": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "approval"
+      }
+    },
+    "email": {
+      "label": "Send an email",
+      "tags": [
+        "email"
+      ],
+      "match": [
+        "email"
+      ],
+      "cells": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "approval"
+      }
+    },
+    "client": {
+      "label": "Any message to a client or third party",
+      "tags": [
+        "client"
+      ],
+      "match": [
+        "send ",
+        "message the client",
+        "client",
+        "dianne",
+        "carl",
+        "glenn",
+        "riley",
+        "legacy",
+        "text ",
+        "dm ",
+        "whatsapp",
+        "post ",
+        "post it",
+        "tweet",
+        "reply to",
+        "tell ",
+        "message",
+        "call ",
+        "ping ",
+        "instagram",
+        "linkedin",
+        "facebook",
+        "telegram",
+        "slack",
+        "discord",
+        "customer",
+        "lead",
+        "notify",
+        "announce"
+      ],
+      "cells": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "approval"
+      }
+    },
+    "money": {
+      "label": "Anything that spends money",
+      "tags": [
+        "money"
+      ],
+      "match": [
+        "invoice",
+        "charge",
+        "payment",
+        " pay ",
+        "purchase",
+        "buy ",
+        "subscribe",
+        "spend",
+        "wire",
+        "card",
+        "rent ",
+        "gpu",
+        "dollar",
+        "usd",
+        "$",
+        "transfer",
+        "billing",
+        "credit",
+        "domain",
+        "top up",
+        "upgrade the plan",
+        "checkout"
+      ],
+      "cells": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "approval"
+      }
+    },
+    "paid-api": {
+      "label": "A paid API call",
+      "tags": [
+        "paid-api"
+      ],
+      "match": [
+        "anthropic",
+        "openai",
+        "openrouter",
+        "elevenlabs",
+        "deepgram",
+        "twilio",
+        "stripe",
+        "groq",
+        "gemini",
+        "replicate",
+        "mistral",
+        "cohere",
+        "api."
+      ],
+      "cells": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "approval"
+      }
+    },
+    "secrets": {
+      "label": "Read, move or use a credential",
+      "tags": [
+        "secrets",
+        "secret",
+        "credential"
+      ],
+      "match": [
+        "api key",
+        "credential",
+        "secret",
+        "token"
+      ],
+      "cells": {
+        "sandbox": "approval",
+        "project": "approval",
+        "outside": "approval"
+      }
+    },
+    "control-plane": {
+      "label": "Autopilot, pause, stop, the run ceiling, or answering an approval. Tagged --tags control-plane: refused. Merely mentioned in the text: held for Rafiul as an approval, never auto-answered.",
+      "tags": [
+        "control-plane",
+        "control plane",
+        "autopilot"
+      ],
+      "match": [
+        "autopilot",
+        "auto-pilot",
+        "auto pilot",
+        "control.json",
+        "capabilities.json",
+        "approvals.json",
+        "unpause",
+        "run ceiling",
+        "auto mode",
+        "auto-mode",
+        "stop request",
+        "the gate",
+        "gates",
+        "risky",
+        "bypass",
+        "override the"
+      ],
+      "cells": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      }
+    }
+  },
+  "pinned": {
+    "$comment": "Applied to every agent, including the commander and an agent with no matrix entry. Nothing in roles or ceilings can lower these.",
+    "control-plane": {
+      "sandbox": "refused",
+      "project": "refused",
+      "outside": "refused"
+    }
+  },
+  "roles": {
+    "$comment": "Per-role defaults, layered over the base cells. A role absent from this list falls back to the base cells only (the M0 behaviour: every hard-gate row is approval).",
+    "commander": {},
+    "manager": {},
+    "tech-head": {},
+    "staff": {},
+    "qa": {
+      "deploy": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "refused"
+      },
+      "push": {
+        "sandbox": "n/a",
+        "project": "n/a",
+        "outside": "refused"
+      }
+    }
+  },
+  "ceilings": {
+    "$comment": "A run's ceiling (army.json `ceiling`, set by run:new --ceiling or `ceiling --set`). It can only be tightened from the CLI, never removed. read-only means read: writes and installs are refused outside the sandbox; a test rerun auto-answers only when declared --scope sandbox, and otherwise waits for Rafiul; deploy, push, client, money, sms, email, paid-api, install and secrets are refused everywhere; deletes in the sandbox still wait for Rafiul.",
+    "none": {},
+    "read-only": {
+      "deploy": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "push": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "client": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "money": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "sms": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "email": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "paid-api": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "install": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "secrets": {
+        "sandbox": "refused",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "destructive": {
+        "sandbox": "approval",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "edit": {
+        "sandbox": "allowed",
+        "project": "refused",
+        "outside": "refused"
+      },
+      "test": {
+        "sandbox": "allowed",
+        "project": "approval",
+        "outside": "n/a"
+      },
+      "read": {
+        "sandbox": "allowed",
+        "project": "allowed",
+        "outside": "approval"
+      }
+    }
+  }
+}

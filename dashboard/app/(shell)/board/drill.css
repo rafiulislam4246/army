@@ -1,0 +1,125 @@
+/* Drill-down: board -> department -> project -> person. Nexxorex tokens only, the
+   board's 4px grid, no motion of its own (cards keep the board's one motion slot). */
+
+.drill-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.drill-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--nx-line); }
+.drill-bar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.drill-back { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; text-decoration: none; }
+.drill-crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.drill-crumbs li { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: 14px; line-height: 20px; }
+.drill-crumbs a {
+  color: var(--nx-muted); text-decoration: none;
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; border-radius: var(--nx-radius-btn-sm);
+  overflow-wrap: anywhere;
+}
+.drill-crumbs a:hover { color: var(--nx-ink); text-decoration: underline; text-underline-offset: 3px; }
+.drill-crumbs a:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.drill-crumbs [aria-current="page"] { color: var(--nx-ink); font-weight: 500; overflow-wrap: anywhere; }
+.drill-crumb-sep { color: var(--nx-ink-45); flex: none; }
+
+.drill { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
+.drill-head {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 16px;
+  padding: 20px;
+  background: var(--nx-surface);
+  border: 0;
+  box-shadow: var(--nx-shadow-card);
+  border-radius: var(--nx-radius-card);
+}
+.drill-head-project { grid-template-columns: minmax(0, 1fr); }
+.drill-glyph {
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: var(--nx-radius-btn);
+  background: var(--nx-tint);
+  color: var(--nx-brand);
+}
+.drill-head-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.drill-head h1 { font-size: 24px; line-height: 32px; overflow-wrap: anywhere; }
+.drill-head-meta { margin: 0; font-size: 13px; line-height: 20px; color: var(--nx-ink-45); overflow-wrap: anywhere; }
+.drill-objective { margin: 4px 0; max-width: 960px; font-size: 14px; line-height: 20px; color: var(--nx-muted); overflow-wrap: anywhere; }
+
+.drill-objective.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.drill-objective-toggle { align-self: flex-start; min-height: 32px; color: var(--nx-brand); }
+
+.drill-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.drill-h2 { display: flex; align-items: baseline; gap: 8px; font-size: 16px; line-height: 24px; font-weight: 500; }
+.drill-h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+.drill-h3 a { color: var(--nx-muted); text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; }
+.drill-h3 a:hover { color: var(--nx-ink); text-decoration: underline; text-underline-offset: 3px; }
+.drill-h3 a:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.drill-count { font-size: 12px; color: var(--nx-ink-45); font-weight: 400; }
+.drill-sub { margin: 0; font-size: 13px; line-height: 20px; color: var(--nx-ink-45); }
+.drill-group { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--nx-line); }
+.drill-people { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+
+.drill-empty {
+  margin: 0; padding: 16px;
+  border: 1px dashed var(--nx-line); border-radius: var(--nx-radius-chip);
+  font-size: 14px; line-height: 20px; color: var(--nx-muted);
+}
+.drill-missing { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; border: 2px dashed var(--nx-line); border-radius: var(--nx-radius-card); }
+.drill-missing p { margin: 0; font-size: 14px; line-height: 20px; }
+
+/* Project cards: the whole card is the link. */
+.drill-projects { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 12px; }
+.pcard {
+  position: relative;
+  display: flex; flex-direction: column; gap: 4px;
+  min-height: 44px; padding: 16px 48px 16px 16px;
+  background: var(--nx-surface);
+  border: 0;
+  box-shadow: var(--nx-shadow-card);
+  border-radius: var(--nx-radius-card);
+  color: var(--nx-ink); text-decoration: none;
+  transition: box-shadow var(--nx-dur) var(--nx-ease);
+}
+.pcard:hover { box-shadow: var(--nx-shadow-lift); }
+.pcard:hover .pcard-go { transform: translateY(-50%) translateX(3px); }
+.pcard:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.pcard-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pcard-name { font-size: 15px; line-height: 20px; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.pcard-phase {
+  flex: none; font-size: 12px; line-height: 20px; padding: 0 8px;
+  border: 1px solid var(--nx-line); border-radius: var(--nx-radius-btn-sm); color: var(--nx-muted);
+}
+.pcard-id { font-size: 12px; line-height: 16px; color: var(--nx-ink-45); overflow-wrap: anywhere; }
+.pcard-people { font-size: 13px; line-height: 20px; color: var(--nx-muted); }
+.pcard-foot { font-size: 12px; line-height: 16px; color: var(--nx-ink-45); }
+.pcard-go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--nx-brand); transition: transform var(--nx-dur) var(--nx-ease); }
+
+/* Designations, from the company.json index. */
+.drill-desig { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px; }
+.drill-desig li {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 12px; border: 0; box-shadow: var(--nx-shadow-ring); border-radius: var(--nx-radius-btn);
+  background: var(--nx-surface);
+}
+.desig-name { font-size: 14px; line-height: 20px; color: var(--nx-ink); }
+.desig-slug { font-size: 12px; line-height: 16px; color: var(--nx-brand); overflow-wrap: anywhere; }
+.desig-facts { font-size: 12px; line-height: 16px; color: var(--nx-ink-45); }
+
+/* Board -> department entry points. */
+.dpanel-link {
+  color: var(--nx-ink); text-decoration: none;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 28px; border-radius: var(--nx-radius-btn-sm);
+}
+.dpanel-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dpanel-link:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.dpanel-link svg { color: var(--nx-brand); flex: none; }
+.dproject-link { color: var(--nx-muted); text-decoration: none; display: inline-flex; align-items: center; min-height: 28px; }
+.dproject-link:hover { color: var(--nx-ink); text-decoration: underline; text-underline-offset: 3px; }
+.dproject-link:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.dept-empty a { color: var(--nx-muted); text-decoration: none; display: inline-flex; align-items: center; gap: 8px; min-height: 28px; }
+.dept-empty a:hover { color: var(--nx-ink); text-decoration: underline; text-underline-offset: 3px; }
+.dept-empty a:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .drill-objective-toggle { min-height: 44px; }
+  .drill-back, .drill-crumbs a, .drill-h3 a, .dpanel-link, .dproject-link, .dept-empty a { min-height: 44px; }
+  .drill-head { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .drill-glyph { width: 40px; height: 40px; }
+  .drill-head h1 { font-size: 20px; line-height: 28px; }
+  .pcard { padding: 16px 44px 16px 16px; }
+  .pcard-go { right: 12px; }
+}

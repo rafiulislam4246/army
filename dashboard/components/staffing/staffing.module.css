@@ -1,0 +1,149 @@
+/* /staffing. Tokens only (docs/NEXXOREX-TOKENS.md, design-system/army/MASTER.md §7); no hex here. */
+
+.wrap { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.card {
+  min-width: 0;
+  padding: 20px;
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+  box-shadow: var(--nx-shadow-card), var(--nx-shadow-ring);
+}
+.warnCard { box-shadow: var(--nx-shadow-card), 0 0 0 2px var(--nx-warn); }
+.cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.cardTitle { margin: 0 0 12px; font-size: var(--nx-fs-h4); font-weight: 600; line-height: 1.35; color: var(--nx-ink); }
+.cardHead .cardTitle { margin: 0; }
+.counts { margin: 0; font-size: var(--nx-fs-ui); color: var(--nx-muted); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 220px; }
+.fieldLabel { font-size: var(--nx-fs-ui); font-weight: 500; color: var(--nx-muted); }
+.field select, .field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-btn-sm);
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  font: inherit;
+  font-size: var(--nx-fs-body-sm);
+  text-overflow: ellipsis;
+}
+.field select:disabled { color: var(--nx-muted); background: var(--nx-tint); }
+.field select:focus-visible, .field input:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.note { margin: 12px 0 0; max-width: var(--nx-meas-prose); font-size: var(--nx-fs-body-sm); line-height: 22px; color: var(--nx-muted); }
+
+.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.row {
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--nx-radius-chip);
+  background: var(--nx-paper);
+  box-shadow: var(--nx-shadow-ring);
+}
+/* His edit: a mark and the word, as /capabilities marks a cell a layer changed. The inset
+   line is the second signal, never the only one. */
+.rowEdited { box-shadow: var(--nx-shadow-ring), inset 3px 0 0 var(--nx-brand); background: var(--nx-tint); }
+.rowHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.rowName { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.roleName { font-size: var(--nx-fs-body); font-weight: 600; color: var(--nx-ink); }
+.tierPill {
+  padding: 2px 10px;
+  border-radius: var(--nx-radius-chip);
+  background: var(--nx-paper);
+  box-shadow: var(--nx-shadow-ring);
+  font-size: var(--nx-fs-ui);
+  font-weight: 600;
+  color: var(--nx-ink-70);
+}
+.changed { font-size: var(--nx-fs-ui); font-weight: 600; color: var(--nx-brand); overflow-wrap: anywhere; }
+.question { margin: 8px 0 0; font-size: var(--nx-fs-body-sm); line-height: 21px; color: var(--nx-ink-80); }
+.why { margin: 4px 0 12px; font-size: var(--nx-fs-ui); line-height: 18px; color: var(--nx-muted); }
+.rowWarn {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 10px 0 0; padding: 8px 10px;
+  border-radius: var(--nx-radius-btn-sm);
+  background: var(--nx-paper);
+  box-shadow: 0 0 0 1px var(--nx-warn);
+  font-size: var(--nx-fs-body-sm); line-height: 21px; font-weight: 600; color: var(--nx-warn);
+}
+.rowWarn svg { flex: none; margin-top: 2px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px 12px; }
+.grid .field { flex: initial; }
+.wide { grid-column: 1 / -1; }
+.stepper { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.count { min-width: 2ch; text-align: center; font-size: var(--nx-fs-body); font-weight: 600; color: var(--nx-ink); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: var(--nx-fs-ui); line-height: 18px; color: var(--nx-muted); overflow-wrap: anywhere; }
+
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 44px; height: 44px;
+  border: 0; border-radius: var(--nx-radius-btn);
+  background: var(--nx-paper); box-shadow: var(--nx-shadow-ring);
+  color: var(--nx-ink); cursor: pointer;
+  transition: box-shadow var(--nx-dur) var(--nx-ease);
+}
+.iconBtn:hover:not(:disabled) { box-shadow: var(--nx-shadow-lift); }
+.iconBtn:disabled { color: var(--nx-ink-45); cursor: not-allowed; }
+.iconBtn:focus-visible, .btn:focus-visible, .linkBtn:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+
+.btn {
+  min-height: 44px; padding: 0 16px;
+  border: 0; border-radius: var(--nx-radius-btn);
+  background: var(--nx-paper); box-shadow: var(--nx-shadow-ring);
+  color: var(--nx-ink); font: inherit; font-size: var(--nx-fs-body-sm); font-weight: 600;
+  cursor: pointer; transition: transform var(--nx-dur) var(--nx-ease);
+}
+.btnPrimary { background: var(--nx-ink); color: var(--nx-paper); box-shadow: none; }
+.btn:hover:not(:disabled) { transform: translateX(3px); }
+.btn:disabled { background: var(--nx-tint); color: var(--nx-muted); cursor: not-allowed; }
+.linkBtn {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px;
+  border: 0; background: none; font: inherit; font-size: var(--nx-fs-body-sm);
+  color: var(--nx-brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.linkBtn:hover { color: var(--nx-brand-deep); }
+
+.add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 16px; }
+.add .field { flex: 1 1 260px; }
+.removed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 12px 0 0; font-size: var(--nx-fs-body-sm); color: var(--nx-ink); }
+
+.lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; align-items: start; }
+.warn { padding: 12px 14px; border-radius: var(--nx-radius-chip); background: var(--nx-paper); box-shadow: 0 0 0 1px var(--nx-warn); }
+.warnTitle { margin: 0 0 8px; font-size: var(--nx-fs-body-sm); font-weight: 600; line-height: 21px; color: var(--nx-warn); }
+.errors { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--nx-radius-chip); box-shadow: 0 0 0 1px var(--nx-fail); }
+.errors .warnTitle { color: var(--nx-fail); }
+.ack { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: var(--nx-fs-body-sm); color: var(--nx-ink); cursor: pointer; }
+.ack input { width: 20px; height: 20px; accent-color: var(--nx-ink); }
+.okLine { margin: 0 0 12px; font-size: var(--nx-fs-body-sm); font-weight: 600; line-height: 21px; color: var(--nx-ok); }
+.list { margin: 0 0 8px; padding-left: 18px; font-size: var(--nx-fs-body-sm); line-height: 21px; color: var(--nx-ink); overflow-wrap: anywhere; }
+.muted { margin: 0 0 10px; max-width: var(--nx-meas-prose); font-size: var(--nx-fs-body-sm); line-height: 21px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.muted:last-child { margin-bottom: 0; }
+.refusedText { margin: 0; font-size: var(--nx-fs-body-sm); font-weight: 600; line-height: 21px; color: var(--nx-fail); overflow-wrap: anywhere; }
+
+.costWrap { overflow-x: auto; margin-bottom: 12px; border-radius: var(--nx-radius-chip); box-shadow: var(--nx-shadow-ring); }
+.cost { width: 100%; border-collapse: collapse; font-size: var(--nx-fs-body-sm); }
+.cost th, .cost td { padding: 8px 10px; text-align: left; box-shadow: inset 0 -1px 0 var(--nx-line); color: var(--nx-ink); }
+.cost thead th { background: var(--nx-tint); font-size: var(--nx-fs-ui); font-weight: 600; }
+.cost tfoot th, .cost tfoot td { font-weight: 600; box-shadow: none; }
+.sources { margin: 0; padding-left: 18px; font-size: var(--nx-fs-ui); line-height: 18px; color: var(--nx-muted); overflow-wrap: anywhere; }
+
+.saveRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.saveRow p { flex: 1 1 260px; }
+.details { margin-top: 12px; font-size: var(--nx-fs-body-sm); color: var(--nx-ink); }
+.details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.pre { max-height: 320px; overflow: auto; margin: 0; padding: 12px; border-radius: var(--nx-radius-btn-sm); background: var(--nx-tint); font-family: var(--mono); font-size: var(--nx-fs-ui); line-height: 17px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .card { padding: 16px; }
+  .row { padding: 12px; }
+  .cost th, .cost td { padding: 8px 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .iconBtn { transition: none; }
+  .btn:hover:not(:disabled) { transform: none; }
+}

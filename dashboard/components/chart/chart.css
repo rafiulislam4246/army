@@ -1,0 +1,121 @@
+/* The Org chart (BRIEF.md run 3, Job 1). Nexxorex light, tokens only: every colour
+   here is a var() from app/globals.css, which carries docs/NEXXOREX-TOKENS.md. No hex.
+   The figure inside each card keeps the office palette; that is the canvas line. */
+
+.ch { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ch-summary {
+  display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0;
+  font-size: var(--nx-fs-ui); color: var(--nx-muted); font-variant-numeric: tabular-nums;
+}
+.ch-summary .is-escalate { color: var(--nx-fail); font-weight: 600; }
+
+/* The tree scrolls inside its own box when it is wider than the content; the page never does. */
+.ch-box { min-width: 0; overflow-x: auto; overflow-y: visible; padding: 4px 0 16px; }
+.ch-canvas { position: relative; margin-inline: auto; } /* a small team's tree sits centred in its box */
+.ch-links { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+/* --nx-line is the spec's first choice but measures 1.3:1 on paper, under the 3:1 a
+   structural line needs (WCAG 1.4.11), so the connectors use --nx-ink-45 (5.16:1). */
+.ch-links path { fill: none; stroke: var(--nx-ink-45); stroke-width: 1.5; stroke-dasharray: 4 4; }
+
+/* ---------------------------------------------------------------- card */
+/* design-system/army/MASTER.md section 7, "Agent card". */
+
+.ch-card {
+  position: absolute;
+  display: flex; flex-direction: column; align-items: stretch;
+  box-sizing: border-box; padding: 14px;
+  border: 2px solid transparent; border-radius: var(--nx-radius-card);
+  background: var(--nx-surface); color: var(--nx-ink);
+  box-shadow: var(--nx-shadow-card), var(--nx-shadow-ring);
+  font: inherit; text-align: left; cursor: pointer;
+  transition: box-shadow var(--nx-dur) var(--nx-ease), background-color var(--nx-dur) var(--nx-ease);
+}
+.ch-card:hover { box-shadow: var(--nx-shadow-lift), var(--nx-shadow-ring); }
+.ch-card:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.ch-card.is-selected { background: var(--nx-tint); box-shadow: var(--nx-shadow-card), 0 0 0 1px var(--nx-brand); }
+
+/* Escalated: a 2px border in --nx-fail and the word. Both survive a greyscale copy. */
+.ch-card.is-escalate { border-color: var(--nx-fail); }
+
+.ch-human { cursor: default; background: var(--nx-tint); }
+.ch-human:hover { box-shadow: var(--nx-shadow-card), var(--nx-shadow-ring); }
+
+.ch-model { font-size: var(--nx-fs-ui); color: var(--nx-muted); }
+.ch-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 10px; border-radius: var(--nx-radius-chip);
+  background: var(--nx-tint); color: var(--nx-muted);
+  font-size: var(--nx-fs-ui); font-weight: 500; white-space: nowrap;
+}
+.ch-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.ch-pill.is-active { background: var(--nx-paper); color: var(--nx-ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-ok) 30%, transparent); }
+.ch-pill.is-wait { background: var(--nx-paper); color: var(--nx-warn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-warn) 30%, transparent); }
+.ch-pill.is-fail { background: var(--nx-paper); color: var(--nx-fail); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-fail) 30%, transparent); }
+.ch-pill.is-escalate { background: var(--nx-fail); color: var(--nx-paper); font-weight: 600; }
+.ch-pill.is-quiet { background: var(--nx-tint); color: var(--nx-muted); }
+.ch-pill.is-human { background: var(--nx-paper); color: var(--nx-brand-deep); box-shadow: var(--nx-shadow-ring); }
+
+/* Pill and model on top, as the ACME card has them; below, staff-avatar's desk figure
+   (a still image in its own tint tile, office palette inside) with the ETA line beside it. */
+.ch-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 24px; }
+.ch-head { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+/* The ETA line kept from Chain, beside the figure: deadline, then the people below. */
+.ch-eta {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere;
+  font-size: var(--nx-fs-ui); line-height: 16px; color: var(--nx-ink-70); font-variant-numeric: tabular-nums;
+}
+.ch-eta .is-late { color: var(--nx-warn); font-weight: 600; }
+
+/* Nothing on a card is clamped, cut or ellipsed: every line wraps in full and the card
+   grows to fit (Rafiul's complaint #1 about the old chart, MASTER.md s7). */
+.ch-name { font-size: var(--nx-fs-h4); font-weight: 600; line-height: 24px; color: var(--nx-ink); overflow-wrap: anywhere; }
+.ch-role { font-size: var(--nx-fs-body-sm); line-height: 20px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.ch-task {
+  margin-top: 4px;
+  font-size: var(--nx-fs-body-sm); line-height: 20px; color: var(--nx-ink-80); overflow-wrap: anywhere;
+}
+.ch-tools { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.ch-tool {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 6px;
+  background: var(--nx-tint); color: var(--nx-ink-70);
+}
+.ch-tool-more { font-size: var(--nx-fs-ui); color: var(--nx-muted); }
+
+/* ---------------------------------------------------------------- compact card
+   The fallback when a full tree will not fit the box at MIN_ZOOM: avatar, name,
+   a coloured state dot (with aria-label + title for the word). The click opens
+   the full card in the person panel. The escalated card keeps the 2px fail
+   border, which carries the state in greyscale (MASTER.md §7 and WCAG 1.4.1). */
+.ch-card.is-compact {
+  padding: 8px 6px;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  min-width: 0;
+}
+.ch-card.is-compact .ch-name {
+  font-size: var(--nx-fs-ui);  /* 12px — above the 11px floor in MASTER.md §7 */
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--nx-ink);
+  overflow-wrap: anywhere;
+}
+.ch-card.is-compact .ch-figure { margin-bottom: 2px; }
+.ch-dot-only {
+  position: absolute; top: 6px; right: 6px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: currentColor; flex: none;
+  box-shadow: 0 0 0 1px var(--nx-paper);
+}
+.ch-dot-only.is-active   { color: var(--nx-ok); }
+.ch-dot-only.is-wait     { color: var(--nx-warn); }
+.ch-dot-only.is-fail     { color: var(--nx-fail); }
+.ch-dot-only.is-escalate { color: var(--nx-fail); }
+.ch-dot-only.is-quiet    { color: var(--nx-muted); }
+.ch-dot-only.is-human    { color: var(--nx-brand); }
+.ch-dot-only.is-ok       { color: var(--nx-ok); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-card { transition: none; }
+}

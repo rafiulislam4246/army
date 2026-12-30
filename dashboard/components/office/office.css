@@ -1,0 +1,461 @@
+/* M14 office view. LIGHT, per design-system/army/DECISION-light-dark.md: paper and
+   tint grounds, ink text, shadow-card separation, brand purple as a mark only.
+   Chrome uses only the Nexxorex tokens from globals.css; the room's scene materials
+   live in lib/office/palette.ts and never appear here.
+   Every state carries its word (WCAG 1.4.1). Motion: --nx-dur / --nx-ease only, and
+   nothing here moves on its own. */
+
+.ofc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ---- bar: floors, lamp word, pause */
+.ofc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.ofc-floors { display: flex; flex-wrap: wrap; gap: 8px; }
+.ofc-floor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 6px 0 12px;
+  border-radius: var(--nx-radius-btn);
+  border: 0;
+  background: var(--nx-surface);
+  box-shadow: var(--nx-shadow-ring);
+  color: var(--nx-muted);
+  font: inherit;
+  font-size: var(--nx-fs-ui);
+  cursor: pointer;
+  transition: box-shadow var(--nx-dur) var(--nx-ease), color var(--nx-dur) var(--nx-ease), background var(--nx-dur) var(--nx-ease);
+}
+.ofc-floor:hover { box-shadow: var(--nx-shadow-lift); color: var(--nx-ink); }
+.ofc-floor[aria-pressed='true'] {
+  background: var(--nx-tint);
+  color: var(--nx-brand);
+  font-weight: 600;
+}
+.ofc-count {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--nx-tint);
+  color: var(--nx-ink);
+}
+.ofc-floor[aria-pressed='true'] .ofc-count { background: var(--nx-ink); color: var(--nx-paper); }
+
+.ofc-bar-right { display: flex; align-items: center; gap: 12px; }
+.ofc-lampword { font-size: var(--nx-fs-ui); color: var(--nx-muted); }
+.ofc-lampword[data-lamp='on'] { color: var(--nx-warn); }
+.ofc-lampword[data-lamp='red'] { color: var(--nx-fail); font-weight: 600; }
+.ofc-pause, .ofc-fsenter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--nx-radius-btn);
+  border: 0;
+  background: var(--nx-surface);
+  box-shadow: var(--nx-shadow-ring);
+  color: var(--nx-ink);
+  font: inherit;
+  font-size: var(--nx-fs-ui);
+  cursor: pointer;
+  transition: box-shadow var(--nx-dur) var(--nx-ease), background var(--nx-dur) var(--nx-ease);
+}
+.ofc-pause:hover, .ofc-fsenter:hover { box-shadow: var(--nx-shadow-lift); }
+.ofc-pause[aria-pressed='true'] { background: var(--nx-ink); color: var(--nx-paper); }
+.ofc-floor:focus-visible, .ofc-pause:focus-visible, .ofc-fsenter:focus-visible, .ofc-person:focus-visible {
+  outline: 2px solid var(--nx-brand);
+  outline-offset: 2px;
+}
+
+/* ---- body: stage + side */
+.ofc-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 12px;
+  min-width: 0;
+}
+.ofc-stage {
+  position: relative;
+  height: min(78vh, 860px);
+  min-height: 420px;
+  border-radius: var(--nx-radius-card);
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, var(--nx-paper), var(--nx-tint));
+  box-shadow: var(--nx-shadow-card);
+}
+.ofc-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--nx-muted);
+  font-size: var(--nx-fs-body-sm);
+}
+.ofc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-height: min(78vh, 860px);
+  overflow: auto;
+  padding: 16px;
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+  box-shadow: var(--nx-shadow-card);
+}
+.ofc-h { margin: 4px 0 2px; font-size: var(--nx-fs-body-sm); font-weight: 600; color: var(--nx-ink); }
+
+.ofc-people { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; }
+.ofc-person {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  padding: 8px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--nx-dur) var(--nx-ease);
+}
+.ofc-person:hover { background: var(--nx-tint); }
+.ofc-person-name { font-size: var(--nx-fs-body-sm); font-weight: 600; color: var(--nx-ink); }
+.ofc-person-task {
+  grid-column: 1 / -1;
+  font-size: var(--nx-fs-ui);
+  color: var(--nx-ink-45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ofc-state { font-size: var(--nx-fs-ui); color: var(--nx-muted); }
+.ofc-state-typing, .ofc-state-checking { color: var(--nx-ok); }
+.ofc-state-standing, .ofc-state-quiet { color: var(--nx-warn); }
+.ofc-state-stuck, .ofc-state-failed { color: var(--nx-fail); }
+
+.ofc-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ofc-ev {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 2px 8px;
+  padding: 8px 12px;
+  border-radius: var(--nx-radius-btn);
+  background: var(--nx-tint);
+  font-size: var(--nx-fs-ui);
+  color: var(--nx-muted);
+}
+.ofc-ev time { font-variant-numeric: tabular-nums; color: var(--nx-ink-45); }
+.ofc-ev-who { color: var(--nx-ink); font-weight: 600; }
+.ofc-ev-kind { color: var(--nx-brand); justify-self: end; }
+.ofc-ev-msg {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ofc-ev-drew { grid-column: 1 / -1; color: var(--nx-ink); }
+.ofc-ev-fail { box-shadow: inset 2px 0 0 var(--nx-fail); }
+.ofc-ev-ok { box-shadow: inset 2px 0 0 var(--nx-ok); }
+.ofc-empty { margin: 0; font-size: var(--nx-fs-body-sm); color: var(--nx-muted); }
+
+/* ---- in-scene labels (drei Html). Opaque so the room never shows through text. */
+.ofc-bubble {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: var(--nx-radius-btn);
+  background: var(--nx-paper);
+  box-shadow: var(--nx-shadow-lift);
+  color: var(--nx-ink);
+  white-space: nowrap;
+  font-family: var(--nx-font-sans);
+  line-height: 1.2;
+  transition: background var(--nx-dur) var(--nx-ease);
+}
+.ofc-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+.ofc-bubble-name { font-size: 11px; font-weight: 600; }
+.ofc-bubble-word { font-size: 11px; color: var(--nx-muted); }
+.ofc-typing .ofc-bubble-word, .ofc-checking .ofc-bubble-word { color: var(--nx-ok); }
+.ofc-standing .ofc-bubble-word, .ofc-quiet .ofc-bubble-word { color: var(--nx-warn); }
+.ofc-stuck .ofc-bubble-word, .ofc-failed .ofc-bubble-word { color: var(--nx-fail); }
+.ofc-away { opacity: 0.72; }
+.ofc-flash { background: var(--nx-tint); }
+.ofc-walk { background: var(--nx-ink); color: var(--nx-paper); }
+.ofc-walk .ofc-bubble-word { color: var(--nx-paper); font-weight: 600; }
+.ofc-walk-back { background: var(--nx-paper); color: var(--nx-ink); box-shadow: var(--nx-shadow-lift), inset 0 0 0 1.5px var(--nx-fail); }
+.ofc-walk-back .ofc-bubble-word { color: var(--nx-fail); font-weight: 600; }
+
+.ofc-lamp {
+  padding: 4px 8px;
+  border-radius: var(--nx-radius-btn-sm);
+  background: var(--nx-paper);
+  box-shadow: var(--nx-shadow-ring);
+  color: var(--nx-muted);
+  font-family: var(--nx-font-sans);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.ofc-lamp-on { color: var(--nx-warn); box-shadow: inset 0 0 0 1.5px var(--nx-warn); font-weight: 600; }
+.ofc-lamp-red { color: var(--nx-fail); box-shadow: inset 0 0 0 1.5px var(--nx-fail); font-weight: 600; }
+
+.ofc-clock {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--nx-radius-btn-sm);
+  background: var(--nx-paper);
+  box-shadow: var(--nx-shadow-ring);
+  color: var(--nx-ink);
+  font-family: var(--nx-font-sans);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- narrow: the stage on top, the people and the feed below it */
+@media (max-width: 1100px) {
+  .ofc-body { grid-template-columns: minmax(0, 1fr); }
+  .ofc-side { max-height: none; }
+}
+@media (max-width: 640px) {
+  .ofc-stage { height: auto; aspect-ratio: 5 / 4; min-height: 0; border-radius: var(--nx-radius-chip); }
+  .ofc-bar-right { width: 100%; justify-content: space-between; }
+  .ofc-bubble { padding: 2px 8px; }
+  .ofc-bubble-word { font-size: 10px; }
+}
+
+/* ---- DOM label layer over the canvas, positioned by projecting through the scene camera */
+.ofc-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ofc-labels > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.ofc-labels .ofc-bubble { flex-direction: row; gap: 4px; align-items: baseline; }
+
+/* ---- r3-camera: room labels. One line at rest (name, and a count when it is not zero);
+   the department and the "Empty: ..." line show on hover and on focus. Each is a button
+   that takes the camera to the room. Chrome, so Nexxorex light, opaque paper. */
+.ofc-roomchips { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.ofc-roomchips > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.ofc-room {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  min-height: 24px;
+  border: 0;
+  font: inherit;
+  color: var(--nx-ink);
+  border-radius: var(--nx-radius-btn-sm);
+  background: var(--nx-paper);
+  box-shadow: var(--nx-shadow-ring);
+  font-family: var(--nx-font-sans);
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: box-shadow var(--nx-dur) var(--nx-ease);
+}
+.ofc-room:hover, .ofc-room:focus-visible { box-shadow: var(--nx-shadow-lift); z-index: 1; }
+.ofc-room:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.ofc-room[aria-pressed='true'] { box-shadow: var(--nx-shadow-lift), inset 0 0 0 1.5px var(--nx-brand); }
+.ofc-room-n {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--nx-tint);
+  color: var(--nx-brand-deep);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ofc-room-more {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 8px;
+  border-radius: var(--nx-radius-btn-sm);
+  background: var(--nx-paper);
+  box-shadow: var(--nx-shadow-lift);
+  color: var(--nx-muted);
+  font-size: 11px;
+  text-align: left;
+  white-space: normal;
+}
+.ofc-room-more > :first-child { color: var(--nx-ink); font-weight: 600; }
+.ofc-room:hover .ofc-room-more, .ofc-room:focus-visible .ofc-room-more { display: flex; }
+/* the back control: top left of the stage, clear of the full-screen bar (top right) and
+   the drawer button (bottom right) */
+.ofc-camback {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--nx-radius-btn-sm);
+  background: var(--nx-paper);
+  color: var(--nx-ink);
+  font-family: var(--nx-font-sans);
+  font-size: var(--nx-fs-ui);
+  font-weight: 600;
+  box-shadow: var(--nx-shadow-lift);
+  cursor: pointer;
+}
+.ofc-camback:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .ofc-camback { min-height: 44px; }
+  /* full screen on a phone: the Pause / Leave bar spans the top, so Back sits under it */
+  .ofc:not([data-fullscreen='off']) .ofc-camback { top: 60px; }
+  .ofc-room { min-height: 28px; }
+}
+/* the canvas takes drags (look around), pinches and two-finger pans: no browser scroll or zoom on it */
+.ofc-stage canvas { touch-action: none; cursor: grab; }
+.ofc-stage canvas:active { cursor: grabbing; }
+.ofc-room-dept { font-size: 11px; color: var(--nx-muted); }
+.ofc-room-who { font-size: 11px; color: var(--nx-ink); }
+.ofc-room-empty { margin: 0; font-size: 11px; color: var(--nx-ink-45); }
+
+.ofc-rooms { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.ofc-roomrow {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: var(--nx-radius-btn);
+  box-shadow: var(--nx-shadow-ring);
+}
+.ofc-roomrow-head { display: grid; gap: 0; }
+.ofc-roomrow-head .ofc-room-name { font-size: var(--nx-fs-body-sm); }
+.ofc-roomrow-head .ofc-room-dept { font-size: var(--nx-fs-ui); }
+.ofc-roomrow .ofc-room-empty { font-size: var(--nx-fs-ui); }
+.ofc-roomrow-who { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ofc-roomrow-who li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
+.ofc-roomrow-name { font-size: var(--nx-fs-ui); font-weight: 600; color: var(--nx-ink); }
+.ofc-roomrow-word { font-size: var(--nx-fs-ui); color: var(--nx-muted); }
+.ofc-roomrow-dept { grid-column: 1 / -1; font-size: 11px; color: var(--nx-ink-45); }
+.ofc-roomrow-who li[data-present='false'] .ofc-roomrow-name { color: var(--nx-muted); }
+.ofc-roomrow-note { margin: 0; font-size: 11px; color: var(--nx-muted); }
+
+/* ---- r2-office-fs: full screen. The same element, the same Canvas: only these rules
+   change. Native (Fullscreen API) and the fallback layer look the same: nothing but the
+   office. The floor bar and the side list step out; the stage takes the viewport. */
+.ofc[data-fullscreen='layer'] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+}
+.ofc[data-fullscreen='native'], .ofc[data-fullscreen='layer'] {
+  gap: 0;
+  width: 100vw;
+  height: 100vh;
+  background: var(--nx-paper);
+}
+.ofc[data-fullscreen='native'] > .ofc-bar, .ofc[data-fullscreen='layer'] > .ofc-bar,
+.ofc[data-fullscreen='native'] .ofc-side, .ofc[data-fullscreen='layer'] .ofc-side { display: none; }
+.ofc[data-fullscreen='native'] .ofc-body, .ofc[data-fullscreen='layer'] .ofc-body {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.ofc[data-fullscreen='native'] .ofc-stage, .ofc[data-fullscreen='layer'] .ofc-stage {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* Leave and Pause: always visible (he watches without touching the mouse), low contrast
+   until hover or focus raises them. */
+.ofc-fsbar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+}
+.ofc-fsbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--nx-radius-btn-sm);
+  background: var(--nx-paper);
+  color: var(--nx-muted);
+  font-family: var(--nx-font-sans);
+  font-size: var(--nx-fs-ui);
+  opacity: 0.72;
+  box-shadow: var(--nx-shadow-ring);
+  cursor: pointer;
+  transition: opacity var(--nx-dur) var(--nx-ease), box-shadow var(--nx-dur) var(--nx-ease), color var(--nx-dur) var(--nx-ease);
+}
+.ofc-fsbtn:hover, .ofc-fsbtn:focus-visible { opacity: 1; color: var(--nx-ink); box-shadow: var(--nx-shadow-lift); }
+.ofc-fsbtn:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.ofc-fsbtn[aria-pressed='true'] { color: var(--nx-ink); }
+.ofc-fsbtn:disabled { cursor: default; }
+
+/* ---- the CEO room: real buttons over the room and each agent waiting in it */
+.ofc-hits { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ofc-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: var(--nx-radius-btn-sm);
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.ofc-hit:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+/* r3-camera: zoomed into a room, the CEO room's button can cover most of the stage and
+   would swallow every drag. Away from the whole-floor view the scene's own CEO room mesh
+   takes the click (same handler); the button stays in the tab order for the keyboard. */
+.ofc:not([data-camera='home']) .ofc-hit-room { pointer-events: none; }
+.ofc-lamp-n { font-variant-numeric: tabular-nums; font-weight: 700; }
+.ofc-waiting { background: var(--nx-paper); box-shadow: var(--nx-shadow-lift), inset 0 0 0 1.5px var(--nx-warn); }
+.ofc-waiting .ofc-bubble-word { color: var(--nx-warn); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ofc *, .ofc *::before, .ofc *::after { transition: none !important; animation: none !important; }
+}
