@@ -72,23 +72,17 @@ export function catalogueDepartments(root: string): string[] {
   } catch { return [] }
 }
 
-function run(cmd: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv }): Promise<{ code: number; stdout: string; stderr: string }> {
+function run(cmd: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; timeout?: number }): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
-    execFile(cmd, args, { cwd: opts.cwd, env: opts.env, timeout: 20000, maxBuffer: 8 << 20 }, (err, stdout, stderr) => {
+    execFile(cmd, args, { cwd: opts.cwd, env: opts.env, timeout: opts.timeout ?? 20000, maxBuffer: 8 << 20 }, (err, stdout, stderr) => {
       const code = err ? (typeof (err as { code?: unknown }).code === 'number' ? (err as { code: number }).code : 1) : 0
       resolve({ code, stdout: String(stdout), stderr: String(stderr) })
     })
   })
 }
 
-/**
- * Run the real `army plan --file` on a throwaway copy: bin/, catalogue, company.json,
- * capabilities.json and this run's army.json only, in a fresh temp folder that is
- * removed afterwards. Same code, same refusals (role, model, designation,
- * department, skills that do not resolve on this laptop, a role change on an id),
- * and nothing in army/ is touched.
- */
-export async function cliDryRun(root: string, runsDir: string, runId: string, plan: unknown): Promise<{ ok: boolean; code: number; message: string; agents: number | null }> {
+/** bin/, catalogue, company.json, capabilities.json and this run's army.json only, in a fresh temp folder. The caller removes it. */
+function practiceCopy(root: string, runsDir: string, runId: string): string {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'army-staffing-'))
   try {
     fs.mkdirSync(path.join(box, 'bin'))
@@ -100,6 +94,26 @@ export async function cliDryRun(root: string, runsDir: string, runId: string, pl
     }
     fs.mkdirSync(path.join(box, 'runs', runId), { recursive: true })
     fs.copyFileSync(path.join(runsDir, runId, 'army.json'), path.join(box, 'runs', runId, 'army.json'))
+    return box
+  } catch (e) {
+    fs.rmSync(box, { recursive: true, force: true })
+    throw e
+  }
+}
+
+/** The CLI's own words: what it printed, without its name in front and without its warnings. */
+const cliWords = (r: { stdout: string; stderr: string }) =>
+  (r.stderr || r.stdout).split('\n').map((l) => l.replace(/^army: /, '')).filter((l) => l && !/^army: warning/.test(l)).join(' ').trim()
+
+/**
+ * Run the real `army plan --file` on a throwaway copy, in a temp folder that is
+ * removed afterwards. Same code, same refusals (role, model, designation,
+ * department, skills that do not resolve on this laptop, a role change on an id),
+ * and nothing in army/ is touched.
+ */
+export async function cliDryRun(root: string, runsDir: string, runId: string, plan: unknown): Promise<{ ok: boolean; code: number; message: string; agents: number | null }> {
+  const box = practiceCopy(root, runsDir, runId)
+  try {
     const planFile = path.join(box, 'plan.json')
     fs.writeFileSync(planFile, JSON.stringify(plan))
     const env = { ...process.env }
@@ -109,10 +123,45 @@ export async function cliDryRun(root: string, runsDir: string, runId: string, pl
     if (r.code === 0) {
       try { agents = (JSON.parse(fs.readFileSync(path.join(box, 'runs', runId, 'army.json'), 'utf8')) as { agents: unknown[] }).agents.length } catch { agents = null }
     }
-    const message = (r.stderr || r.stdout).split('\n').map((l) => l.replace(/^army: /, '')).filter((l) => l && !/^army: warning/.test(l)).join(' ').trim()
-    return { ok: r.code === 0 && agents !== null, code: r.code, message, agents }
+    return { ok: r.code === 0 && agents !== null, code: r.code, message: cliWords(r), agents }
   } finally {
     fs.rmSync(box, { recursive: true, force: true })
+  }
+}
+
+// ------------------------------------------------------------------ one new person
+
+/** What `army hire` is given. No value may begin with `--`: the CLI would read it as an option of its own. */
+export interface NewPerson {
+  runId: string
+  id: string
+  name: string
+  title: string
+  role: string
+  designation: string
+  model: string
+  reportsTo: string
+  skills: string[]
+}
+
+/**
+ * `army hire` for one new person: `trial` on a throwaway copy, otherwise for real in `root`.
+ * The copy holds one run, so only the real command counts the people at work on every run.
+ * No watcher is started by either, and nothing in the server's own environment loosens a check.
+ */
+export async function cliHire(root: string, runsDir: string, p: NewPerson, { trial }: { trial: boolean }): Promise<{ ok: boolean; message: string }> {
+  const at = trial ? practiceCopy(root, runsDir, p.runId) : root
+  try {
+    const env: NodeJS.ProcessEnv = { ...process.env, ARMY_SUPERVISOR: 'off' }
+    delete env.ARMY_SKIP_SKILL_CHECK
+    delete env.ARMY_SUPERVISOR_SELF
+    const argv = ['hire', '--run', p.runId, '--id', p.id, '--name', p.name, '--title', p.title, '--role', p.role,
+      '--designation', p.designation, '--model', p.model, '--reports-to', p.reportsTo, ...(p.skills.length ? ['--skills', p.skills.join(',')] : [])]
+    // The real one waits up to 20 seconds each for the lock of the run and of company.json.
+    const r = await run(process.execPath, [path.join(at, 'bin', 'army.mjs'), ...argv], { cwd: at, env, timeout: trial ? 20000 : 60000 })
+    return { ok: r.code === 0, message: cliWords(r) || `exit ${r.code}` }
+  } finally {
+    if (trial) fs.rmSync(at, { recursive: true, force: true })
   }
 }
 

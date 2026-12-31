@@ -8,9 +8,12 @@ import { AlertTriangle, Minus, Plus, X } from 'lucide-react'
 import Empty from '@/components/shell/Empty'
 import { useJson } from '@/components/shell/useJson'
 import { useShell } from '@/components/shell/ShellContext'
+import { useRunById } from '@/components/shell/useRunById'
+import NotSaved from '@/components/NotSaved'
+import { postForReply, type Posted } from '@/lib/postWrite'
 import { buildBoard } from '@/lib/board'
 import { matrixRows, type CapabilityFile } from '@/lib/permissions'
-import type { Company, Run } from '@/lib/types'
+import type { Company } from '@/lib/types'
 import {
   COORDINATION_CEILING, DEFAULT_MODEL, MAX_COUNT, MODELS, MODEL_WHY, NOT_MEASURED, SKILLS, TIERS,
   baselineFor, costLines, costTotal, expand, freshKey, idsOf, keyStemFor, markRow, removedKeys,
@@ -32,12 +35,15 @@ interface Sources {
   saved: Record<string, PlanFile>
 }
 
+interface SaveResult { state: 'idle' | 'saving' | Posted; text: string; plan?: PlanFile; file?: string }
+const NOT_SAVING: SaveResult = { state: 'idle', text: '' }
+
 const TIER_WORD: Record<Tier, string> = { commander: 'Commander', manager: 'Manager', 'tech-head': 'Technical head', staff: 'Staff', qa: 'QA' }
 const fmt = (n: number) => n.toLocaleString('en-US')
 const strip = (rows: BaselineRow[]): Row[] => rows.map(({ why: _why, ...r }) => r)
 
 export default function StaffingView() {
-  const { snap, company } = useShell()
+  const { snap, company, selectRun } = useShell()
   const { data, state } = useJson<Sources>('/api/staffing', 0)
   const caps = useJson<{ present: boolean; matrix: CapabilityFile | null }>('/api/capabilities', 0)
   const search = useSearchParams()
@@ -49,12 +55,13 @@ export default function StaffingView() {
   const board = useMemo(() => buildBoard(snap.runs, company as Company | null), [snap.runs, company])
   const unstaffed = useMemo(() => snap.runs.filter((r) => !(r.agents ?? []).length), [snap.runs])
   const runId = search.get('run')
-  const run: Run | null = snap.runs.find((r) => r.runId === runId) ?? null
+  const run = useRunById(snap.runs, runId)
   const roster = run?.agents ?? []
 
   const pick = (id: string) => {
     const q = new URLSearchParams(search.toString())
     if (id) q.set('run', id); else q.delete('run')
+    if (id) selectRun(id)   // the sidebar and its Autopilot switch go with him
     router.replace(`${pathname}${q.toString() ? `?${q}` : ''}`, { scroll: false })
   }
 
@@ -64,7 +71,12 @@ export default function StaffingView() {
   const [rows, setRows] = useState<Row[]>([])
   const [ack, setAck] = useState(false)
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
-  const [save, setSave] = useState<{ state: 'idle' | 'saving' | 'saved' | 'refused'; text: string; plan?: PlanFile; file?: string }>({ state: 'idle', text: '' })
+  // Kept with the run it was about, so an answer that comes after he picked another project is not shown as that project's.
+  const [lastSave, setLastSave] = useState<SaveResult & { runId?: string }>(NOT_SAVING)
+  const save: SaveResult = lastSave.runId === run?.runId ? lastSave : NOT_SAVING
+  const setSave = (r: SaveResult) => setLastSave({ ...r, runId: run?.runId })
+
+  const saveFailed = save.state === 'refused' || save.state === 'maybe' || save.state === 'unknown' ? save.state : null
 
   // On picking a project: his saved plan if there is one, else the roster on record,
   // else the recommendation for the pattern ORG-PATTERNS calls the default.
@@ -81,7 +93,7 @@ export default function StaffingView() {
       setRows(strip(baselineFor(b, cards, roster)))
       setAck(false)
     }
-    setSave({ state: 'idle', text: '' })
+    setLastSave((l) => (l.state === 'saved' ? NOT_SAVING : l))   // a warning is still true when he comes back to its project
     setLoadedFor(run.runId)
   }, [data, run, roster, cards, defaultPattern, loadedFor])
 
@@ -144,18 +156,10 @@ export default function StaffingView() {
   const doSave = async () => {
     if (!run) return
     setSave({ state: 'saving', text: 'Checking the plan on a practice copy first, then saving it.' })
-    try {
-      const r = await fetch('/api/staffing', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ runId: run.runId, basis, rows, acceptWeakerVerifier: ack }),
-      })
-      const j = await r.json() as { error?: string; file?: string; cli?: string; plan?: PlanFile }
-      if (!r.ok) setSave({ state: 'refused', text: j.error ?? `refused (${r.status})` })
-      else setSave({ state: 'saved', text: j.cli ?? '', plan: j.plan, file: j.file })
-    } catch {
-      setSave({ state: 'refused', text: 'The dashboard could not reach its own server, so nothing was saved.' })
-    }
+    const { posted, reply } = await postForReply('/api/staffing', { runId: run.runId, basis, rows, acceptWeakerVerifier: ack })
+    const j = (reply ?? {}) as { error?: string; file?: string; cli?: string; plan?: PlanFile }
+    if (posted === 'saved') setSave({ state: 'saved', text: j.cli ?? 'Saved.', plan: j.plan, file: j.file })
+    else setSave({ state: posted, text: j.error ?? '' })
   }
 
   if (state === 'loading' && !data) return <p className="shell-loading" role="status">Reading the role cards, the team patterns and what past runs cost.</p>
@@ -378,21 +382,22 @@ export default function StaffingView() {
               </div>
             ) : null}
             <p className={s.muted}>
-              Saving checks the plan on a practice copy, then keeps it in a file. It does not start anything and does not change the team on any project. Starting a run is a separate step.
+              Saving checks the plan for <strong>{run.project || run.runId}</strong> on a practice copy, then keeps it in a file. It does not start anything and does not change the team on any project. Starting a run is a separate step.
               <Detail text={`File: staffing/${run.runId}.plan.json, in the shape army plan --file takes. The check runs that command on a sandbox copy; army.json is not touched.`} />
             </p>
             <div className={s.saveRow}>
               <button
                 type="button"
                 className={`${s.btn} ${s.btnPrimary}`}
-                disabled={!!errors.length || (weaker.length > 0 && !ack) || save.state === 'saving'}
+                disabled={!!errors.length || (weaker.length > 0 && !ack) || lastSave.state === 'saving'}
                 onClick={doSave}
                 data-testid="st-save-btn"
               >
                 {save.state === 'saving' ? 'Saving' : 'Save the plan'}
               </button>
-              <p className={save.state === 'refused' ? s.refusedText : s.muted} aria-live="polite" data-testid="st-save-result">
-                {save.state === 'saved' && save.file ? <>Saved to <span className="mono">{save.file}</span>. {save.text}. No run was started.</> : save.text}
+              <p className={saveFailed ? s.refusedText : s.muted} aria-live="polite" data-testid="st-save-result">
+                {save.state === 'saved' && save.file ? <>Saved to <span className="mono">{save.file}</span>. {save.text}. No run was started.</>
+                  : saveFailed ? <NotSaved posted={saveFailed} kind="plan" runId={run.runId} reason={save.text} /> : save.text}
               </p>
             </div>
             {save.state === 'saved' && save.plan ? (

@@ -14,6 +14,7 @@ import Handoffs from '@/components/board/Handoffs'
 import { useMotionSlot } from '@/components/board/useMotionSlot'
 import AgentDetail, { TABS, type Tab } from '@/components/agent/AgentDetail'
 import { useShell } from './ShellContext'
+import { useRunById } from './useRunById'
 
 const FIXTURE_AT = new Date().toISOString()
 
@@ -54,7 +55,7 @@ export default function BoardView() {
   const unreadable = useMemo(() => unreadableApprovals(snap.runs), [snap.runs])
   const { active, batched } = useMotionSlot(shown, motionPaused)
 
-  const openRun = open ? snap.runs.find((r) => r.runId === open.runId) ?? null : null
+  const openRun = useRunById(snap.runs, open?.runId)
   const openAgent = openRun && open ? openRun.agents.find((a) => a.id === open.agentId) ?? null : null
 
   const setAgent = (runId: string | null, agentId?: string) => {
@@ -97,6 +98,7 @@ export default function BoardView() {
 
       <Board
         model={model}
+        runs={shown}
         now={now}
         active={active}
         selected={open ? `${open.runId}:${open.agentId}` : null}

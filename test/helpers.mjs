@@ -21,6 +21,13 @@ const SOURCE_CLI = process.env.ARMY_CLI ? path.resolve(process.env.ARMY_CLI) : p
 // Files at the repo root the CLI may read (added by other modules). Copied when present.
 const ROOT_FILES = ['company.json', 'capabilities.json']
 
+// s-nag (staff-cli, 30 Dec): cleanup() stops a sandbox's loops, but a test process that is
+// killed never reaches it, and its loop ran on for ever. Every loop started from this process
+// carries its pid and ends within a second of it (bin/supervisor-loop.mjs).
+process.env.ARMY_SUPERVISOR_OWNER = String(process.pid)
+// Row 17: no sandbox may ask Rafiul's dashboard on port 7777 whether it is up.
+process.env.ARMY_DASHBOARD_URL = 'off'
+
 export function sandbox() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'army-test-'))
   fs.mkdirSync(path.join(root, 'bin'), { recursive: true })
@@ -52,8 +59,8 @@ export function sandbox() {
     if (r.code !== 0) throw new Error(`run:new failed: ${r.err}`)
     const runId = r.out.trim()
     const roster = agents || [
-      { id: 'th-test', name: 'Test head', role: 'tech-head', title: 'Verifier', model: 'opus', reportsTo: null, skills: ['code-review-and-quality'] },
-      { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development', 'mp-handoff'] },
+      { id: 'th-test', name: 'Test head', role: 'tech-head', title: 'Verifier', model: 'opus', reportsTo: null, designation: 'architect', skills: ['code-review-and-quality'] },
+      { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-test', designation: 'software-developer', skills: ['test-driven-development', 'mp-handoff'] },
     ]
     const planFile = path.join(root, `plan-${runId}.json`)
     fs.writeFileSync(planFile, JSON.stringify({
@@ -81,12 +88,17 @@ export function sandbox() {
   // The match is on this sandbox's unique mkdtemp path, so no other loop is hit.
   function stopLoops() {
     const r = spawnSync('pgrep', ['-f', path.join(root, 'bin', 'supervisor-loop.mjs')], { encoding: 'utf8' })
-    for (const line of (r.stdout || '').split('\n')) {
-      const pid = Number(line.trim())
-      if (pid > 0 && pid !== process.pid) try { process.kill(pid) } catch { /* already gone */ }
-    }
+    const pids = (r.stdout || '').split('\n').map(l => Number(l.trim())).filter(pid => pid > 0 && pid !== process.pid)
+    for (const pid of pids) try { process.kill(pid) } catch { /* already gone */ }
+    // A signalled loop can still be writing, and removing the folder under it threw
+    // ENOTEMPTY. Wait for each to be gone; one that ignores the signal is killed after 3 s.
+    const isAlive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
+    const until = Date.now() + 3000
+    while (pids.some(isAlive) && Date.now() < until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+    for (const pid of pids.filter(isAlive)) try { process.kill(pid, 'SIGKILL') } catch { /* already gone */ }
   }
-  function cleanup() { stopLoops(); fs.rmSync(root, { recursive: true, force: true }) }
+  // The retries cover a CLI call the loop had started itself (`hire`, `ask`), which outlives it briefly.
+  function cleanup() { stopLoops(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }) }
   // end r2-verdict-target round 1
 
   return { root, cli, run, newRun, readRun, events, cleanup }

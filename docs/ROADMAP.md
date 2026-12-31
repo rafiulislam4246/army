@@ -113,7 +113,7 @@ Grouped by what it is, not by when he said it. **Done** means measured, not clai
 
 | Ask | State |
 |---|---|
-| Every role a big company runs, with designations | **Done**: 42 roles, 14 departments with designations |
+| Every role a big company runs, with designations | **Done**: 97 designations, 14 departments, counted 30 December (`node bin/catalogue-check.mjs`) |
 | Department-wise sections | **Done**: `/departments`, `/roles`, `/capabilities` — all read-only |
 | Per-project recommended roster he can change himself | **Done** run 3 (`r3-staffing`): `/staffing`, with model figures and two carried rules |
 | **Projects inside sections, employees assigned to them** | **Not done** — no project object anywhere |
@@ -360,7 +360,7 @@ later wave.
 - **Never route around a gate.** A blocked approval stays blocked.
 - **Evidence or it did not happen.** No past-tense sentence about work not yet executed.
 - **A verifier never verifies its own work**, and never reads a claim instead of running the command.
-- **Named client work is out of scope** — it routes to the client's own reply skill.
+- **Legacy Network client work is out of scope** — it routes to `legacy-client-reply`.
 - **No browser ever appears on his screen**: headless, or headful off-screen with its own
   `--user-data-dir` in scratch, closed in a `finally`. Never his own Chrome profile.
 - **Commits at close only, never pushed.** Git author read from config as Rafiul Islam, never

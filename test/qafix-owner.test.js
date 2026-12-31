@@ -22,9 +22,9 @@ before(() => {
   sb = sandbox()
   runId = sb.newRun({
     agents: [
-      { id: 'boss', name: 'Commander', role: 'commander', title: 'Commander', model: 'opus', reportsTo: null, skills: ['myarmy'] },
-      { id: 'th-test', name: 'Test head', role: 'tech-head', title: 'Verifier', model: 'opus', reportsTo: 'boss', skills: ['code-review-and-quality'] },
-      { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
+      { id: 'boss', name: 'Commander', role: 'commander', department: 'executive', designation: 'chief-of-staff', title: 'Commander', model: 'opus', reportsTo: null, skills: ['myarmy'] },
+      { id: 'th-test', name: 'Test head', role: 'tech-head', designation: 'architect', title: 'Verifier', model: 'opus', reportsTo: 'boss', skills: ['code-review-and-quality'] },
+      { id: 'staff-a', name: 'Staff A', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
     ],
   })
 })

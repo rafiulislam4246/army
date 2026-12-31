@@ -2,10 +2,11 @@
 // Code drives it: spawn it, send newline-delimited JSON-RPC, read the replies.
 //
 // Two halves:
-//   1. Against the REAL repo, read-only: a live run's roster, with no Bash call
-//      from the session (the session only speaks JSON-RPC to the server).
-//   2. Against a sandbox copy: every write tool, and the rule that no MCP tool
-//      answers an approval as Rafiul, refused with the CLI's own words.
+//   1. The server where it is installed, read-only: it starts, and reaches the CLI
+//      and the runs/ beside it, which may be empty.
+//   2. Against a sandbox copy: a run's roster with no Bash call from the session (it
+//      only speaks JSON-RPC to the server), every write tool, and the rule that no MCP
+//      tool answers an approval as Rafiul, refused with the CLI's own words.
 //
 // ARMY_MCP_SERVER=<path> and ARMY_GUARD=<path> swap the server and the shared
 // guard for test/mcp-mutants.mjs, which proves these tests fail on broken code.
@@ -19,7 +20,6 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { sandbox, realTreeSnapshot, REPO } from './helpers.mjs'
 
-const LIVE_RUN = '2026-12-28-army-command-center-complete-it'
 const SOURCE_SERVER = process.env.ARMY_MCP_SERVER ? path.resolve(process.env.ARMY_MCP_SERVER) : path.join(REPO, 'mcp', 'server.mjs')
 
 // A minimal MCP client: one process, requests matched to replies by id.
@@ -75,26 +75,22 @@ const text = (result) => result.content.map(c => c.text).join('\n')
 
 // ------------------------------------------------------------------ live, read-only
 
-test('LIVE: a session lists this run\'s roster over MCP, with no Bash call', async () => {
+test('LIVE: the installed server starts, and lists the runs that are on disk', async () => {
+  const onDisk = () => fs.readdirSync(path.join(REPO, 'runs')).filter(r => fs.existsSync(path.join(REPO, 'runs', r, 'army.json')))
   const srv = startServer(SOURCE_SERVER)
   try {
     const init = await srv.init()
     assert.equal(init.result.serverInfo.name, 'army')
     const list = await srv.request('tools/list', {})
     assert.ok(list.result.tools.some(t => t.name === 'army_roster'))
-    const r = await srv.call('army_roster', { run: LIVE_RUN })
+    const was = onDisk()
+    const r = await srv.call('army_list_runs', {})
     assert.notEqual(r.isError, true, text(r))
-    const roster = r.structuredContent
-    assert.equal(roster.run, LIVE_RUN)
-    const ids = roster.agents.map(a => a.id)
-    for (const id of ['commander', 'th-sys', 'staff-mcp']) assert.ok(ids.includes(id), `${id} missing from roster: ${ids}`)
-    const me = roster.agents.find(a => a.id === 'staff-mcp')
-    assert.equal(me.reportsTo, 'th-sys')
-    // The roster is the run's own army.json, not a copy the server made up.
-    const onDisk = JSON.parse(fs.readFileSync(path.join(REPO, 'runs', LIVE_RUN, 'army.json'), 'utf8'))
-    assert.deepEqual(ids, onDisk.agents.map(a => a.id))
-    console.log(`# live roster of ${LIVE_RUN} via MCP tools/call army_roster (${ids.length} agents):`)
-    for (const a of roster.agents) console.log(`#   ${a.id.padEnd(14)} ${String(a.role).padEnd(10)} reportsTo=${String(a.reportsTo).padEnd(10)} state=${a.state}`)
+    const listed = r.structuredContent.runs.map(x => x.runId)
+    const now = onDisk()
+    // Read before and after, because a real run may start or finish while this one looks.
+    assert.deepEqual(was.filter(id => now.includes(id) && !listed.includes(id)), [], 'a run on disk is not listed')
+    assert.deepEqual(listed.filter(id => !was.includes(id) && !now.includes(id)), [], 'a listed run is not on disk')
   } finally { await srv.stop() }
 })
 
@@ -150,6 +146,38 @@ test('tools/list carries every tool the brief requires, each with an object sche
   }
   // The control plane is not on the surface at all.
   for (const n of names) assert.doesNotMatch(n, /control|ceiling|autopilot|msg$/, `${n} exposes the control plane`)
+})
+
+// The keys and people of runs/2026-12-28-army-command-center-complete-it, the run this
+// server was built on, with short texts.
+const ROSTER_RUN = '2026-12-28-roster-over-mcp'
+const rosterAgent = (id, role, reportsTo, department, floor) => ({
+  id, name: `Name of ${id}`, role, model: 'opus', title: `Title of ${id}`, reportsTo, assignedBy: null, employeeId: null,
+  department, designation: null, floor, roleDocs: [], skills: [], tools: [], tasks: [], state: 'done', task: `Task of ${id}`,
+  note: '', etaMinutes: 0, etaAt: null, startedAt: null, lastBeat: '2026-12-28T23:53:11.579Z', reports: [], counts: { done: 0, failed: 0 },
+})
+
+test('a session lists a run\'s roster over MCP, with no Bash call', async () => {
+  const dir = path.join(sb.root, 'runs', ROSTER_RUN)
+  fs.mkdirSync(dir)
+  fs.writeFileSync(path.join(dir, 'army.json'), JSON.stringify({
+    runId: ROSTER_RUN, project: 'Roster over MCP', projectRoot: sb.root, mode: 'existing', phase: 'done', objective: 'test the roster',
+    createdAt: '2026-12-28T19:14:40.291Z', updatedAt: '2026-12-29T00:00:41.860Z', estimate: null, ceiling: null,
+    agents: [
+      rosterAgent('commander', 'commander', null, 'executive', 1), rosterAgent('mgr', 'manager', 'commander', 'executive', 1),
+      rosterAgent('th-sys', 'tech-head', 'mgr', 'engineering', 7), rosterAgent('staff-mcp', 'staff', 'th-sys', 'engineering', 7),
+    ],
+    tasks: [], stats: { done: 0, total: 0 }, handoffs: [],
+  }))
+  const r = await srv.call('army_roster', { run: ROSTER_RUN })
+  assert.notEqual(r.isError, true, text(r))
+  const roster = r.structuredContent
+  assert.equal(roster.run, ROSTER_RUN)
+  assert.equal(roster.agents.find(a => a.id === 'staff-mcp').reportsTo, 'th-sys')
+  // The roster is the run's own army.json, not a copy the server made up.
+  const onDisk = sb.readRun(ROSTER_RUN, 'army.json').agents
+  const facts = (a) => [a.id, a.name, a.role, a.title, a.department, a.reportsTo, a.state, a.task]
+  assert.deepEqual(roster.agents.map(facts), onDisk.map(facts))
 })
 
 test('army_list_runs and army_gate read the sandbox', async () => {

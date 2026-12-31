@@ -30,6 +30,24 @@
 }
 .side { display: flex; flex-direction: column; gap: 20px; min-height: 100%; padding: 20px 16px; }
 .side-head { display: flex; flex-direction: column; gap: 12px; }
+.side-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nav-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
+  min-width: var(--nx-btn-h); height: var(--nx-btn-h); padding: 0;
+  border: 0; border-radius: var(--nx-radius-btn-sm);
+  background: transparent; color: var(--nx-ink-80); font: inherit; font-size: var(--nx-fs-body-sm); cursor: pointer;
+  transition: background-color var(--nx-dur) var(--nx-ease), color var(--nx-dur) var(--nx-ease);
+}
+.nav-toggle:hover { background: var(--nx-warm); color: var(--nx-ink); }
+.nav-toggle:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+/* Beside the title, not above it: showing this button must not cost the page any height. */
+.app-top { display: flex; align-items: flex-start; gap: 12px; }
+.nav-show { margin-top: 6px; background: var(--nx-surface); box-shadow: var(--nx-shadow-ring); }
+/* The rail hidden by choice. Wide only: on a phone the sheet is the navigation. */
+@media (min-width: 901px) {
+  .is-nav-hidden { grid-template-columns: minmax(0, 1fr); }
+  .is-nav-hidden .app-side { display: none; }
+}
 .side-brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--nx-ink); text-decoration: none; }
 .side-brand:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; border-radius: var(--nx-radius-btn-sm); }
 .side-brand-mark { width: 10px; height: 10px; border-radius: 3px; background: var(--nx-brand); flex: none; }
@@ -87,7 +105,7 @@
 /* ---------------------------------------------------------------- main */
 
 .app-main { min-width: 0; padding: 28px 36px 56px; display: flex; flex-direction: column; gap: 20px; }
-.app-head { display: flex; flex-direction: column; gap: 4px; }
+.app-head { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .app-title { margin: 0; font-size: var(--nx-fs-h2); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; color: var(--nx-ink); }
 .app-blurb { margin: 0; max-width: var(--nx-meas-prose); font-size: var(--nx-fs-body-sm); line-height: 22px; color: var(--nx-muted); }
 .app-body { min-width: 0; }
@@ -143,10 +161,11 @@
   .is-sheet-open .app-side { transform: none; visibility: visible; transition: transform var(--nx-dur-reveal) var(--nx-ease-reveal); }
   .app-scrim { display: block; position: fixed; z-index: 35; inset: 56px 0 0 0; background: var(--nx-ink-45); }
   .side-link { min-height: 44px; }
+  .nav-toggle { display: none; }
   .app-main { padding: 20px 16px 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-side, .is-sheet-open .app-side { transition: none; }
+  .app-side, .is-sheet-open .app-side, .nav-toggle { transition: none; }
 }
 
 /* ---------------------------------------------------------------- dispatch */

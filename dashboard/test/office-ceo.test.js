@@ -96,21 +96,21 @@ test('the door badge count is unchanged by the room enlargement — ceo.ts reads
 // non-empty. The CLI is the gate (bin/army.mjs); rooms.ts carries the closed
 // state into the room list; People.tsx empties the floor.
 
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import os from 'node:os'
+import { sandbox } from '../../test/helpers.mjs'
 import { isClosed, roomViews } from '../lib/office/rooms.ts'
 
-const CLI = path.resolve('..', 'bin', 'army.mjs')
-
-function scratchRun() {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'army-r4-hours-'))
-  const runId = `2026-12-29-mgr-hours-${path.basename(tmp).slice(-8)}`
-  const dir = path.resolve('..', 'runs', runId)
+// The CLI finds runs/ beside its own bin/, so the run lives in a sandbox with its own copy
+// of the CLI. In the real runs/ every pass of this file left three projects on the dashboard.
+function scratchRun(t) {
+  const sb = sandbox()
+  t.after(sb.cleanup)
+  const runId = '2026-12-29-mgr-hours'
+  const dir = path.join(sb.root, 'runs', runId)
   fs.mkdirSync(dir, { recursive: true })
   const army = {
-    runId, project: 'r4 hours test', projectRoot: path.resolve('..'),
+    runId, project: 'r4 hours test', projectRoot: sb.root,
     mode: 'existing', phase: 'running', objective: 'test the close',
     createdAt: '2026-12-29T09:00:00Z', updatedAt: '2026-12-29T09:00:00Z',
     estimate: null, control: { mode: 'manual' },
@@ -121,16 +121,15 @@ function scratchRun() {
     tasks: [], stats: { done: 0, total: 0 }, approvals: [], messages: [], events: [],
   }
   fs.writeFileSync(path.join(dir, 'army.json'), JSON.stringify(army))
-  return { runId, dir }
+  const cli = (args) => {
+    const r = sb.run(...args)
+    return { code: r.code, out: (r.out || '') + (r.err || '') }
+  }
+  return { runId, dir, cli }
 }
 
-function cli(args) {
-  const r = spawnSync('node', [CLI, ...args], { encoding: 'utf8' })
-  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') }
-}
-
-test('r4-hours: army done with no --msg is refused, plainly, and nothing is written', () => {
-  const { runId, dir } = scratchRun()
+test('r4-hours: army done with no --msg is refused, plainly, and nothing is written', (t) => {
+  const { runId, dir, cli } = scratchRun(t)
   const before = fs.readFileSync(path.join(dir, 'army.json'), 'utf8')
   const r = cli(['done', '--run', runId])
   assert.equal(r.code, 1, `done without --msg must exit 1; got ${r.code}\n${r.out}`)
@@ -139,8 +138,8 @@ test('r4-hours: army done with no --msg is refused, plainly, and nothing is writ
   assert.equal(fs.readFileSync(path.join(dir, 'army.json'), 'utf8'), before, 'the state file was not changed')
 })
 
-test('r4-hours: army done with an empty --msg is refused the same way', () => {
-  const { runId, dir } = scratchRun()
+test('r4-hours: army done with an empty --msg is refused the same way', (t) => {
+  const { runId, dir, cli } = scratchRun(t)
   const before = fs.readFileSync(path.join(dir, 'army.json'), 'utf8')
   for (const empty of ['', '   ', '\t\n']) {
     const r = cli(['done', '--run', runId, '--msg', empty])
@@ -150,8 +149,8 @@ test('r4-hours: army done with an empty --msg is refused the same way', () => {
   assert.equal(fs.readFileSync(path.join(dir, 'army.json'), 'utf8'), before, 'the state file was not changed by any refusal')
 })
 
-test('r4-hours: army done with a real --msg stores the announcement and its timestamp', () => {
-  const { runId, dir } = scratchRun()
+test('r4-hours: army done with a real --msg stores the announcement and its timestamp', (t) => {
+  const { runId, dir, cli } = scratchRun(t)
   const r = cli(['done', '--run', runId, '--msg', 'Office closed. Good work today.'])
   assert.equal(r.code, 0, `done --msg must succeed; got ${r.code}\n${r.out}`)
   const army = JSON.parse(fs.readFileSync(path.join(dir, 'army.json'), 'utf8'))

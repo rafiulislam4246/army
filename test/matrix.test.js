@@ -62,11 +62,11 @@ function sandbox({ matrix, skipSkillCheck = true } = {}) {
     const plan = path.join(root, `plan-${runId}.json`)
     fs.writeFileSync(plan, JSON.stringify({
       agents: [
-        { id: 'commander', name: 'Commander', role: 'commander', skills: [] },
-        { id: 'mgr', name: 'Manager', role: 'manager', reportsTo: 'commander', skills: [] },
-        { id: 'th-test', name: 'Head', role: 'tech-head', reportsTo: 'mgr', department: 'engineering', skills: ['code-review-and-quality'] },
-        { id: 'staff-a', name: 'Staff A', role: 'staff', reportsTo: 'th-test', department: 'engineering', skills: ['test-driven-development'] },
-        { id: 'qa-a', name: 'QA', role: 'qa', reportsTo: 'mgr', department: 'engineering', skills: ['doubt-driven-development'] },
+        { id: 'commander', name: 'Commander', role: 'commander', department: 'executive', designation: 'chief-of-staff', skills: [] },
+        { id: 'mgr', name: 'Manager', role: 'manager', department: 'executive', designation: 'delivery-manager', reportsTo: 'commander', skills: [] },
+        { id: 'th-test', name: 'Head', role: 'tech-head', designation: 'architect', reportsTo: 'mgr', department: 'engineering', skills: ['code-review-and-quality'] },
+        { id: 'staff-a', name: 'Staff A', role: 'staff', designation: 'software-developer', reportsTo: 'th-test', department: 'engineering', skills: ['test-driven-development'] },
+        { id: 'qa-a', name: 'QA', role: 'qa', designation: 'qa-analyst-and-tester', reportsTo: 'mgr', department: 'engineering', skills: ['doubt-driven-development'] },
       ],
       tasks: [],
     }))
@@ -583,13 +583,15 @@ test('7a hire on an existing agent cannot change its role, nor can a plan file',
   assert.match(r.err, /role/)
   assert.equal(sb.read(runId, 'army.json').agents.find(x => x.id === 'qa-a').role, 'qa')
   const plan = path.join(sb.root, 'swap.json')
-  fs.writeFileSync(plan, JSON.stringify({ agents: [{ id: 'qa-a', name: 'QA', role: 'staff', department: 'engineering', skills: [] }] }))
+  fs.writeFileSync(plan, JSON.stringify({ agents: [{ id: 'qa-a', name: 'QA', role: 'staff', designation: 'software-developer', department: 'engineering', skills: [] }] }))
   const p = sb.run('plan', '--run', runId, '--file', plan)
   assert.notEqual(p.code, 0, 'a plan file changed qa-a to staff')
+  assert.match(p.err, /plan would change qa-a from qa to staff/, 'refused for some other reason')
   assert.equal(sb.read(runId, 'army.json').agents.find(x => x.id === 'qa-a').role, 'qa')
-  // Re-hiring with the same role is still fine.
+  // s-hire: the same role is refused too, since hiring again wiped the agent's work.
   const same = sb.run('hire', '--run', runId, '--id', 'qa-a', '--name', 'QA', '--role', 'qa', '--department', 'engineering')
-  assert.equal(same.code, 0, same.err)
+  assert.notEqual(same.code, 0, 'qa-a was hired twice')
+  assert.match(same.err, /already on this run/)
 })
 
 test('6f run:new --ceiling none is the default, and nothing loosens a ceiling afterwards', () => {
@@ -630,8 +632,8 @@ function autopilotRun() {
 
 test('R2 client: named people and outbound channels wait, whatever the tag', () => {
   const { sb, runId } = autopilotRun()
-  for (const q of ['Tell Avery it is done?', 'Tell Blake the numbers are final?', 'Text Casey the link?',
-    'Send Devon the update?', 'Reply to the customer?', 'Ping the customer on WhatsApp?', 'DM the lead on Instagram?',
+  for (const q of ['Tell Dianne it is done?', 'Tell Carl the numbers are final?', 'Text Glenn the link?',
+    'Send Riley the update?', 'Reply to the customer?', 'Ping the customer on WhatsApp?', 'DM the lead on Instagram?',
     'Post it on LinkedIn?', 'Tweet the launch?', 'Call the client back?', 'Message the team on Slack?']) assertHeldAllTags(sb, runId, q)
 })
 

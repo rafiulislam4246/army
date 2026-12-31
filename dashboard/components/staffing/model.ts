@@ -45,6 +45,9 @@ const RANK: Partial<Record<Model, number>> = { haiku: 1, sonnet: 2, opus: 3 }
 /** Tiers the CLI refuses with no skills named (bin/army.mjs normalizeAgent). */
 export const VERIFIER_TIERS: Tier[] = ['tech-head', 'qa']
 
+/** The one agent the CLI takes with no role card (bin/army.mjs DESIGNATION_EXEMPT): it watches the run and does no trade work. */
+export const CARD_EXEMPT_ID = 'supervisor'
+
 /** Above this many agents besides the commander, ORG-PATTERNS says queue a second wave. */
 export const COORDINATION_CEILING = 8
 export const MAX_COUNT = 12
@@ -132,7 +135,7 @@ export interface Row {
   /** Key of the row this one reports to; null only for the commander. */
   reportsTo: string | null
   skills: string[]
-  /** Only for a row with no designation: the department the CLI needs. */
+  /** Only for a row with no designation, which only the supervisor may be: the department the CLI needs. */
   department: string | null
 }
 
@@ -402,6 +405,8 @@ export function validatePlan(agents: PlanAgent[], ctx: PlanCheckContext): string
     if (a.designation !== undefined) {
       if (a.designation === 'owner') errs.push(`${who}: "owner" is the human Owner, Rafiul. The CEO is never an agent, so nobody is hired as it.`)
       else if (!ctx.roleSlugs.includes(a.designation)) errs.push(`${who}: role "${a.designation}" has no card in army/roles/`)
+    } else if (a.id !== CARD_EXEMPT_ID) {
+      errs.push(`"${a.id}" has no role card, so it would start with no instructions for its job. Pick one under "Role card".`)
     } else if (a.role !== 'commander' && a.role !== 'manager') {
       if (!a.department) errs.push(`${who} needs a role card or a department. A ${a.role} with no department never appears on the board.`)
       else if (!ctx.departments.includes(a.department)) errs.push(`${who}: department "${a.department}" is not one of: ${ctx.departments.join(', ')}`)

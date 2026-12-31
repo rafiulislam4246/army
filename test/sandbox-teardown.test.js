@@ -6,6 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { sandbox, realTreeSnapshot } from './helpers.mjs'
@@ -36,4 +37,37 @@ test('cleanup() stops the supervisor loop a test started', async () => {
   for (const p of left) try { process.kill(p) } catch { /* gone */ }
   assert.deepEqual(left, [], 'cleanup() left a supervisor loop running')
   assert.deepEqual(realTreeSnapshot(), realBefore)
+})
+
+// 30 Dec 2026: cleanup() signalled the loop and removed the folder in the same breath. A
+// loop still writing at that moment made rmSync throw ENOTEMPTY, which failed whichever
+// test was tearing down: 2 of 12 runs of plan-validate.test.js on an unchanged tree.
+// This stand-in loop takes 400 ms to die and writes the whole time, so the race is certain.
+test('cleanup() waits for a loop that is still writing before it removes the folder', async () => {
+  const sb = sandbox()
+  const loop = path.join(sb.root, 'bin', 'supervisor-loop.mjs')
+  fs.writeFileSync(loop, `
+import fs from 'node:fs'
+import path from 'node:path'
+const dir = path.join(process.argv[2], 'runs', 'busy')
+let n = 0
+const write = () => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, String(n++)), 'x') } catch { /* being removed */ } }
+process.on('SIGTERM', () => setTimeout(() => process.exit(0), 400))
+setInterval(() => { for (let i = 0; i < 50; i++) write() }, 1)
+`)
+  // Through a shell, so the loop is not this process's child, as the real detached one is not.
+  spawnSync('/bin/sh', ['-c', '"$0" "$1" "$2" >/dev/null 2>&1 &', process.execPath, loop, sb.root])
+  const busy = path.join(sb.root, 'runs', 'busy')
+  for (let i = 0; i < 50 && !fs.existsSync(busy); i++) await sleep(100)
+  assert.ok(fs.existsSync(busy), 'the stand-in loop never wrote: the test proves nothing')
+  const pids = loops(sb.root)
+  try {
+    sb.cleanup()
+    assert.deepEqual(pids.filter(alive), [], 'cleanup() returned while the loop was still alive')
+    await sleep(500)
+    assert.equal(fs.existsSync(sb.root), false, 'the folder came back after cleanup()')
+  } finally {
+    for (const p of pids.filter(alive)) try { process.kill(p, 'SIGKILL') } catch { /* gone */ }
+    fs.rmSync(sb.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
+  }
 })

@@ -9,17 +9,20 @@
 // name, role, what they are on, the ETA line kept from Chain, and a tools row that is
 // absent when there are no tools. Escalated cards carry a border in the warning colour.
 //
-// On a phone the tree keeps its shape and scrolls sideways inside its own box (the page
-// never does), opening with Rafiul's card centred. Cards keep their size; they never
-// shrink to fit (design-system/army/MASTER.md section 7, Tree).
+// It opens fitted: the whole tree scaled so every person is on one screen, at any
+// headcount and on any screen, a phone included. Scrolling is the failure, not the
+// fallback. From there the zoom is Rafiul's: buttons, Ctrl or Cmd with the wheel, and the
+// + - 0 keys (zoom.ts holds the rules, and the 11px floor).
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Bot, FilePen, FilePlus2, FileText, Globe, Search, SquareTerminal, Wrench } from 'lucide-react'
+import { Bot, FilePen, FilePlus2, FileText, Globe, Minus, Plus, Search, SquareTerminal, Wrench } from 'lucide-react'
 import type { Agent, Run } from '@/lib/types'
 import { isStaleAgent, minutesSilent, rankOf, timeLeft } from '@/lib/format'
+import { clipReason, notStarted, notStartedReason, NOT_STARTED, unstartedWords } from '@/lib/started'
 import { DeskAvatar } from '@/components/character'
 import { layoutTree, type TreeGeometry } from './layout'
+import { fitZ, keyAction, viewOf, wheelFactor, zoomBy, STEP, Z_MAX, Z_MIN, type CardMode } from './zoom'
 import './chart.css'
 
 const HUMAN_ID = '__human'
@@ -31,16 +34,11 @@ const FIG = 56
 /** Compact mode uses a smaller avatar so the card can shrink to fit 13 at 1280. */
 const COMPACT_FIG = 32
 const FIG_STYLE = { boxSizing: 'content-box' } as const
-/** Full mode: a tree a little wider than its box zooms down to this, then falls back to compact.
- *  0.92 keeps 12px UI text at 11px, the smallest MASTER.md section 7 allows. */
-export const MIN_ZOOM = 0.92
-/** Below this box width (phones) the tree never zooms and never switches: it scrolls at full size. */
-export const ZOOM_FROM = 900
 const TOOLS_H = 32
 // Full-card columns run 190-256px, so a card is 174-240px wide: the ACME card is fixed-width.
 export const GEO = { minCol: 190, maxCol: 256, gapX: 16, gapY: 48 }
 /** Compact-card columns. Avatar, name, a state dot. Click opens the full card in the panel.
- *  Tuned so a 13-person roster fits the chart box at 1280 viewport (box ~944px): 11 * 85 = 935. */
+ *  Tuned so a 13-person roster fits the chart box at 1280 at about its designed size. */
 export const COMPACT_GEO = { minCol: 72, maxCol: 96, gapX: 6, gapY: 24 }
 
 const TOOL_ICON: Record<string, LucideIcon> = {
@@ -50,7 +48,8 @@ const TOOL_ICON: Record<string, LucideIcon> = {
 
 type Tone = 'active' | 'ok' | 'wait' | 'escalate' | 'fail' | 'quiet'
 
-export function pillOf(a: Agent, now: number): { word: string; tone: Tone } {
+export function pillOf(a: Agent, now: number, run: Pick<Run, 'handoffs'>): { word: string; tone: Tone } {
+  if (notStarted(run, a)) return { word: NOT_STARTED, tone: 'quiet' }
   // Blocked outranks silence: an escalation must never read as merely quiet.
   if (a.state === 'blocked') return { word: 'Escalated', tone: 'escalate' }
   if (a.state === 'failed') return { word: 'Failed', tone: 'fail' }
@@ -86,14 +85,14 @@ function subtree(id: string, kids: Map<string, Agent[]>): { working: number; tot
  * pose of the agent's live state, as a still image. One figure design for the board and
  * the office. Rafiul's is a person behind the CEO desk, not a worker.
  */
-function Figure({ agent, now, size = FIG }: { agent?: Agent; now: number; size?: number }) {
+function Figure({ agent, now, size = FIG, word }: { agent?: Agent; now: number; size?: number; word?: string }) {
   // content-box: the tile's 1px border sits outside the image, so the image is never
   // clipped by its own frame (no scrollHeight > clientHeight anywhere on a card).
   if (!agent) return <DeskAvatar agentId="rafiul" role="rafiul" name="Rafiul" size={size} className="ch-figure" style={FIG_STYLE} />
   return (
     <DeskAvatar
       agentId={agent.id} role={agent.role} state={agent.state} lastBeat={agent.lastBeat}
-      name={agent.name} now={now} size={size} className="ch-figure" style={FIG_STYLE}
+      name={agent.name} word={word} now={now} size={size} className="ch-figure" style={FIG_STYLE}
     />
   )
 }
@@ -118,6 +117,7 @@ function Tools({ tools }: { tools: string[] }) {
 
 interface CardProps {
   a: Agent
+  run: Run
   now: number
   kids: Map<string, Agent[]>
   selected: boolean
@@ -126,12 +126,14 @@ interface CardProps {
   compact?: boolean
 }
 
-function Card({ a, now, kids, selected, onOpen, style, compact }: CardProps) {
-  const pill = pillOf(a, now)
+function Card({ a, run, now, kids, selected, onOpen, style, compact }: CardProps) {
+  const pill = pillOf(a, now, run)
+  const word = notStarted(run, a) ? NOT_STARTED : undefined
+  const reason = notStartedReason(run, a)
   const eta = timeLeft(a.etaAt, now)
   const sub = subtree(a.id, kids)
   const cls = ['ch-card', `is-${pill.tone}`, selected ? 'is-selected' : '', compact ? 'is-compact' : ''].filter(Boolean).join(' ')
-  const title = compact ? `${a.name} — ${pill.word}. Click for details.` : undefined
+  const title = compact ? `${a.name}, ${pill.word}.${reason ? ` Reason given: ${clipReason(reason)}` : ''} Click for details.` : undefined
   return (
     <button
       type="button"
@@ -148,8 +150,8 @@ function Card({ a, now, kids, selected, onOpen, style, compact }: CardProps) {
     >
       {compact ? (
         <>
-          <span className={`ch-dot-only is-${pill.tone}`} aria-label={pill.word} title={pill.word} />
-          <Figure agent={a} now={now} size={COMPACT_FIG} />
+          <span className={`ch-dot-only is-${pill.tone}`} role="img" aria-label={pill.word} title={pill.word} />
+          <Figure agent={a} now={now} size={COMPACT_FIG} word={word} />
           <span className="ch-name">{a.name}</span>
         </>
       ) : (
@@ -159,7 +161,7 @@ function Card({ a, now, kids, selected, onOpen, style, compact }: CardProps) {
             {a.model ? <span className="ch-model">{a.model}</span> : null}
           </span>
           <span className="ch-head">
-            <Figure agent={a} now={now} />
+            <Figure agent={a} now={now} word={word} />
             <span className="ch-eta" data-testid="oc-eta">
               <span className={eta.late ? 'is-late' : undefined}>{eta.text === '—' ? 'no ETA' : eta.late ? eta.text : `ETA ${eta.text}`}</span>
               <span>{sub.total > 0 ? `${sub.working}/${sub.total} working` : `${a.counts?.done ?? 0} done`}</span>
@@ -167,6 +169,7 @@ function Card({ a, now, kids, selected, onOpen, style, compact }: CardProps) {
           </span>
           <span className="ch-name">{a.name}</span>
           <span className="ch-role">{a.title || a.role}</span>
+          {reason ? <span className="ch-task">Reason given: {clipReason(reason)}</span> : null}
           <span className="ch-task">{a.task || a.note || 'Nothing in hand'}</span>
           <Tools tools={a.tools ?? []} />
         </>
@@ -206,22 +209,39 @@ function HumanCard({ openAsks, people, now, style, compact }: { openAsks: number
   )
 }
 
-function useWidth(ref: React.RefObject<HTMLElement | null>): number {
-  const [w, setW] = useState(0)
-  useEffect(() => {
+/** The box's inner size. Taken from its border box, so a scrollbar that appears while
+ *  zoomed in does not change the layout under it. */
+function useBoxSize(ref: React.RefObject<HTMLElement | null>): { width: number; height: number } {
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)))
-    ro.observe(el)
-    setW(Math.floor(el.getBoundingClientRect().width))
+    const read = () => {
+      const r = el.getBoundingClientRect()
+      const cs = getComputedStyle(el)
+      const width = Math.max(1, Math.floor(r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)))
+      const height = Math.max(1, Math.floor(r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)))
+      setSize((s) => (s.width === width && s.height === height ? s : { width, height }))
+    }
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el, { box: 'border-box' })
     return () => ro.disconnect()
   }, [ref])
-  return w
+  return size
 }
+
+/** True when a key press belongs to something else: a field, a picker, an open panel. */
+function keyIsTaken(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return target.isContentEditable || !!target.closest('input, textarea, select, [role="dialog"]')
+}
+
+type Heights = Record<string, number>
 
 export default function OrgTree({ run, now, selected, onOpen }: { run: Run; now: number; selected: string | null; onOpen: (id: string) => void }) {
   const boxRef = useRef<HTMLDivElement | null>(null)
-  const width = useWidth(boxRef)
+  const { width, height } = useBoxSize(boxRef)
 
   const { sorted, kids, roots } = useMemo(() => {
     const ids = new Set(run.agents.map((a) => a.id))
@@ -237,25 +257,48 @@ export default function OrgTree({ run, now, selected, onOpen }: { run: Run; now:
 
   const openAsks = (run.approvals ?? []).filter((x) => (x as { state?: string }).state === 'open').length
 
+  // null is fit-to-screen, the default. A number is the zoom he chose, for this run only.
+  const [picked, setPicked] = useState<{ runId: string; z: number } | null>(null)
+  const chosen = picked && picked.runId === run.runId ? picked.z : null
+
   // Every card is as tall as its own text: nothing is clamped or cut. The layout starts
   // from a guess, then each rendered card reports its real height and the rows are laid
-  // out again from those. Heights are read in the card's own CSS pixels (offsetHeight is
-  // not scaled by the canvas zoom), so the measure does not depend on the zoom.
+  // out again from those. Each card size keeps its own heights: whether the full cards fit
+  // must never be judged by the compact ones. offsetHeight is not scaled by the zoom.
   const canvasRef = useRef<HTMLDivElement | null>(null)
-  const [heights, setHeights] = useState<Record<string, number>>({})
+  const [heights, setHeights] = useState<Record<CardMode, Heights>>({ full: {}, compact: {} })
+
+  const { fullGeo, compactGeo } = useMemo(() => {
+    if (!width) return { fullGeo: null, compactGeo: null }
+    const lay = (h: Heights, guess: (a: Agent) => number, rootGuess: number, geo: typeof GEO): TreeGeometry =>
+      layoutTree(HUMAN_ID, h[HUMAN_ID] ?? rootGuess, sorted.map((a) => ({
+        id: a.id,
+        parentId: roots.includes(a) ? HUMAN_ID : a.reportsTo,
+        height: h[a.id] ?? guess(a),
+      })), { available: width, ...geo })
+    return {
+      fullGeo: lay(heights.full, (a) => CARD_H + ((a.tools ?? []).length ? TOOLS_H : 0), CARD_H, GEO),
+      compactGeo: lay(heights.compact, () => COMPACT_CARD_H, COMPACT_CARD_H, COMPACT_GEO),
+    }
+  }, [width, sorted, roots, heights])
+
+  const z = chosen ?? (fullGeo && compactGeo ? fitZ({ width, height }, fullGeo, compactGeo) : 1)
+  const { mode, scale } = viewOf(z)
+  const compact = mode === 'compact'
+  const geo = compact ? compactGeo : fullGeo
+
   useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const read = () => {
-      const next: Record<string, number> = {}
+      const next: Heights = {}
       let changed = false
       canvas.querySelectorAll<HTMLElement>('[data-node]').forEach((el) => {
         const id = el.dataset.node!
-        const h = Math.ceil(el.offsetHeight)
-        next[id] = h
-        if (Math.abs((heights[id] ?? -1) - h) > 0.5) changed = true
+        next[id] = el.offsetHeight
+        if (heights[mode][id] !== next[id]) changed = true
       })
-      if (changed) setHeights(next)
+      if (changed) setHeights((h) => ({ ...h, [mode]: next }))
     }
     read()
     const ro = new ResizeObserver(read)
@@ -263,74 +306,108 @@ export default function OrgTree({ run, now, selected, onOpen }: { run: Run; now:
     return () => ro.disconnect()
   })
 
-  // Full-card layout first. The only shrink allowance is a modest zoom (MIN_ZOOM, 0.92),
-  // because MASTER.md §7 holds the 11px text floor — you cannot zoom your way out of 13.
-  const fullGeo: TreeGeometry | null = useMemo(() => {
-    if (!width) return null
-    const items = sorted.map((a) => ({
-      id: a.id,
-      parentId: roots.includes(a) ? HUMAN_ID : a.reportsTo,
-      height: heights[a.id] ?? CARD_H + ((a.tools ?? []).length ? TOOLS_H : 0),
-    }))
-    return layoutTree(HUMAN_ID, heights[HUMAN_ID] ?? CARD_H, items, { available: width, ...GEO })
-  }, [width, sorted, roots, heights])
+  // Zooming keeps one point still: the pointer for the wheel, the middle of the box for
+  // buttons and keys. The point is kept as a share of the tree, so it survives the change
+  // of card, and it is applied again for the moment the new cards take to be measured.
+  const zRef = useRef(z)
+  const anchor = useRef<{ fx: number; fy: number; px: number; py: number; at: number } | null>(null)
+  const zoomTo = useCallback((next: number | null, point?: { x: number; y: number }) => {
+    const box = boxRef.current?.getBoundingClientRect()
+    const tree = canvasRef.current?.getBoundingClientRect()
+    if (next !== null && box && tree && tree.width && tree.height) {
+      const px = point ? point.x - box.left : box.width / 2
+      const py = point ? point.y - box.top : box.height / 2
+      anchor.current = {
+        px, py, at: performance.now(),
+        fx: Math.min(1, Math.max(0, (box.left + px - tree.left) / tree.width)),
+        fy: Math.min(1, Math.max(0, (box.top + py - tree.top) / tree.height)),
+      }
+    } else anchor.current = null
+    if (next !== null) zRef.current = next
+    setPicked(next === null ? null : { runId: run.runId, z: next })
+  }, [run.runId])
+  const stepIn = useCallback(() => zoomTo(zoomBy(zRef.current, STEP)), [zoomTo])
+  const stepOut = useCallback(() => zoomTo(zoomBy(zRef.current, 1 / STEP)), [zoomTo])
+  const fit = useCallback(() => zoomTo(null), [zoomTo])
 
-  // If the full tree needs a zoom below MIN_ZOOM to fit, the answer is a second card,
-  // not a smaller one (BRIEF.md Job 2): a compact card — avatar, name, one state pill —
-  // laid out again and clicked open in the panel. A phone never switches: compact mode
-  // is a desktop measurement, so the mobile scroll contract from run 3 is unchanged.
-  const useCompact = !!fullGeo && width >= ZOOM_FROM && fullGeo.width > 0 && width / fullGeo.width < MIN_ZOOM
-  const compactGeo: TreeGeometry | null = useMemo(() => {
-    if (!width || !useCompact) return null
-    const items = sorted.map((a) => ({
-      id: a.id,
-      parentId: roots.includes(a) ? HUMAN_ID : a.reportsTo,
-      height: heights[a.id] ?? COMPACT_CARD_H,
-    }))
-    return layoutTree(HUMAN_ID, heights[HUMAN_ID] ?? COMPACT_CARD_H, items, { available: width, ...COMPACT_GEO })
-  }, [width, sorted, roots, heights, useCompact])
-
-  const geo: TreeGeometry | null = useCompact ? compactGeo : fullGeo
-
-  // Full mode: zoom down to MIN_ZOOM. Compact: never zoom — a tree still too wide (the
-  // 40-person case) scrolls inside its own box at full compact size, which is deliberate
-  // and keeps every character at or above 11px. The page still never scrolls sideways.
-  const zoom = !geo || width < ZOOM_FROM || useCompact ? 1 : Math.max(MIN_ZOOM, Math.min(1, width / geo.width))
-
-  // When the tree is wider than its box (a phone), open on Rafiul's card, not on the
-  // leftmost leaf. Once per run, so a person's own scrolling is not undone each tick.
-  const centredFor = useRef('')
   useLayoutEffect(() => {
+    zRef.current = z
+    const a = anchor.current
     const box = boxRef.current
-    if (!box || !geo || centredFor.current === run.runId) return
-    centredFor.current = run.runId
-    if (geo.width * zoom > box.clientWidth) box.scrollLeft = Math.max(0, geo.rootCentre * zoom - box.clientWidth / 2)
-  }, [geo, zoom, run.runId])
+    const tree = canvasRef.current?.getBoundingClientRect()
+    if (!a || !box || !tree || performance.now() - a.at > 250) return
+    const b = box.getBoundingClientRect()
+    box.scrollLeft += tree.left + a.fx * tree.width - (b.left + a.px)
+    box.scrollTop += tree.top + a.fy * tree.height - (b.top + a.py)
+  }, [z, geo])
+
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault() // or the browser zooms the whole page
+      zoomTo(zoomBy(zRef.current, wheelFactor(e.deltaY, e.deltaMode)), { x: e.clientX, y: e.clientY })
+    }
+    const onKey = (e: KeyboardEvent) => {
+      const act = keyAction(e)
+      if (!act || e.defaultPrevented || keyIsTaken(e.target)) return
+      e.preventDefault()
+      if (act === 'in') stepIn()
+      else if (act === 'out') stepOut()
+      else fit()
+    }
+    box.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('keydown', onKey)
+    return () => {
+      box.removeEventListener('wheel', onWheel)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [zoomTo, stepIn, stepOut, fit])
 
   const escalated = sorted.filter((a) => a.state === 'blocked').length
   const working = sorted.filter((a) => a.state === 'working' || a.state === 'verifying').length
+  const unstarted = unstartedWords(run, sorted)
 
   return (
     <section className="ch" data-testid="org-chart" aria-label="Org chart">
-      <p className="ch-summary">
-        <span>{sorted.length} {sorted.length === 1 ? 'person' : 'people'}</span>
-        <span aria-hidden="true">·</span>
-        <span>{working} working</span>
-        <span aria-hidden="true">·</span>
-        <span className={escalated ? 'is-escalate' : undefined}>{escalated} escalated</span>
-      </p>
-      <div className="ch-box" ref={boxRef} data-testid="oc-box" data-mode={useCompact ? 'compact' : 'full'}>
+      <div className="ch-bar">
+        <p className="ch-summary">
+          <span>{sorted.length} {sorted.length === 1 ? 'person' : 'people'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{working} working</span>
+          <span aria-hidden="true">·</span>
+          <span className={escalated ? 'is-escalate' : undefined}>{escalated} escalated</span>
+          {unstarted ? <><span aria-hidden="true">·</span><span>{unstarted}</span></> : null}
+        </p>
+        <div className="ch-zoom" role="group" aria-label="Zoom">
+          <button type="button" onClick={stepOut} aria-disabled={z <= Z_MIN} aria-label="Zoom out" title="Zoom out (-)" data-testid="oc-zoom-out">
+            <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+          <output className="ch-zoom-now" title="Ctrl or Cmd with the scroll wheel also zooms" data-testid="oc-zoom-now">{Math.max(1, Math.round(z * 100))}%</output>
+          <button type="button" onClick={stepIn} aria-disabled={z >= Z_MAX} aria-label="Zoom in" title="Zoom in (+)" data-testid="oc-zoom-in">
+            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+          <button type="button" className="ch-zoom-fit" onClick={fit} aria-pressed={chosen === null} title="Fit everyone on the screen (0)" data-testid="oc-zoom-fit">Fit</button>
+        </div>
+      </div>
+      <div className="ch-box" ref={boxRef} data-testid="oc-box" data-mode={mode} data-view={chosen === null ? 'fit' : 'zoomed'}>
         {geo ? (
-          <div className="ch-canvas" ref={canvasRef} style={{ width: geo.width, height: geo.height, zoom }} data-testid="oc-tree" data-zoom={zoom.toFixed(3)} data-mode={useCompact ? 'compact' : 'full'}>
-            <svg className="ch-links" width={geo.width} height={geo.height} aria-hidden="true">
-              {geo.links.map((l) => <path key={`${l.from}>${l.to}`} d={l.d} />)}
-            </svg>
-            {geo.nodes.map((n) => {
-              const style = { left: n.x, top: n.y, width: n.w }
-              if (n.id === HUMAN_ID) return <HumanCard key={n.id} openAsks={openAsks} people={sorted.length} now={now} style={style} compact={useCompact} />
-              const a = sorted.find((x) => x.id === n.id)!
-              return <Card key={n.id} a={a} now={now} kids={kids} selected={selected === a.id} onOpen={onOpen} style={style} compact={useCompact} />
-            })}
+          <div className="ch-canvas" ref={canvasRef} style={{ width: geo.width * scale, height: geo.height * scale }}>
+            <div
+              className="ch-tree" data-testid="oc-tree" data-zoom={scale.toFixed(3)} data-mode={mode}
+              style={{ width: geo.width, height: geo.height, transform: `scale(${scale})`, '--ch-scale': scale } as React.CSSProperties}
+            >
+              <svg className="ch-links" width={geo.width} height={geo.height} aria-hidden="true">
+                {geo.links.map((l) => <path key={`${l.from}>${l.to}`} d={l.d} />)}
+              </svg>
+              {geo.nodes.map((n) => {
+                const style = { left: n.x, top: n.y, width: n.w }
+                if (n.id === HUMAN_ID) return <HumanCard key={n.id} openAsks={openAsks} people={sorted.length} now={now} style={style} compact={compact} />
+                const a = sorted.find((x) => x.id === n.id)!
+                return <Card key={n.id} a={a} run={run} now={now} kids={kids} selected={selected === a.id} onOpen={onOpen} style={style} compact={compact} />
+              })}
+            </div>
           </div>
         ) : null}
       </div>

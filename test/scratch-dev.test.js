@@ -5,7 +5,7 @@
 //
 // Run: node --test test/scratch-dev.test.js
 
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import net from 'node:net'
@@ -18,10 +18,18 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DASH = path.join(REPO, 'dashboard')
 const SCRIPT = path.join(DASH, 'scripts', 'scratch-dev.mjs')
 
-const RUNS = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'scratch-dev-test-runs-')))
+const temps = []
+after(() => temps.forEach((d) => fs.rmSync(d, { recursive: true, force: true })))
+function temp(name) {
+  const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), name)))
+  temps.push(d)
+  return d
+}
 
-function run(args) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', cwd: DASH })
+const RUNS = temp('scratch-dev-test-runs-')
+
+function run(args, script = SCRIPT) {
+  return spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', cwd: path.dirname(path.dirname(script)) })
 }
 
 function freePort() {
@@ -111,9 +119,18 @@ test('P6: the live runs folder spelled in another case is refused (case-insensit
 
 test('P6: a run folder inside the live runs folder is refused', async () => {
   const port = String(await freePort())
-  const one = fs.readdirSync(path.join(REPO, 'runs'), { withFileTypes: true }).find((d) => d.isDirectory())
-  assert.ok(one, 'expected at least one live run folder')
-  refused(run(['--port', port, '--runs', path.join(REPO, 'runs', one.name), '--dry-run']), /live runs/)
+  // The script takes the runs/ two folders above itself as the live one, so a copy of it in
+  // a temp tree has a live runs/ of its own, and the real one may be empty.
+  const root = temp('scratch-dev-live-')
+  const script = path.join(root, 'dashboard', 'scripts', 'scratch-dev.mjs')
+  const one = path.join(root, 'runs', '2026-12-30-one-run')
+  fs.mkdirSync(path.dirname(script), { recursive: true })
+  fs.mkdirSync(one, { recursive: true })
+  fs.copyFileSync(SCRIPT, script)
+  refused(run(['--port', port, '--runs', one, '--dry-run'], script), /is inside the live runs folder/)
+  // The copy does work: a folder outside its runs/ passes.
+  const ok = run(['--port', port, '--runs', RUNS, '--dry-run'], script)
+  assert.equal(ok.status, 0, ok.stderr)
 })
 
 test('P6: a folder above the live runs folder is refused', async () => {
@@ -125,7 +142,7 @@ test('P6: a folder above the live runs folder is refused', async () => {
 
 test('P6: a symlink that points at the live runs folder is refused', async () => {
   const port = String(await freePort())
-  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'scratch-dev-link-')), 'runs')
+  const link = path.join(temp('scratch-dev-link-'), 'runs')
   fs.symlinkSync(path.join(REPO, 'runs'), link)
   refused(run(['--port', port, '--runs', link, '--dry-run']), /live runs/)
 })

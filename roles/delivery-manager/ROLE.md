@@ -16,13 +16,15 @@ CLI identifier today: `manager`
 
 Tier: **top** (docs/ROLE-STANDARD.md, section 3)
 
-Research status: RESEARCHED 2026-12-29
+Research status: RESEARCHED 2026-12-30
 
 Researched to `docs/ROLE-STANDARD.md` by the role-docs staff agent of run
-`2026-12-29-army-the-guards-close-what-is-open-count`. A top role: it sits above eleven
-designations and verifies five, so it carries a Breadth row for each of the eleven and a
-Verifies row for each of the five. Every line in the claim sections cites a source from
-the table at the end, opened on 29 December 2026.
+`2026-12-29-army-the-guards-close-what-is-open-count`. A top role: it sits above fourteen
+designations and verifies seven, so it carries a Breadth row for each of the fourteen and a
+Verifies row for each of the seven. Every line in the claim sections cites a source from
+the table at the end, opened on 29 December 2026. The rows for `devops-engineer`,
+`prompt-and-evals-engineer` and `session-continuity-coordinator` were added on 30 December
+2026, when the catalogue gained all three. They rest on this repo's own files (L4, L5) and on no outside research.
 
 ## What the trade is
 
@@ -54,6 +56,19 @@ team delivering it. [S1] [S2]
 - Delivery performance is measured, not asserted. DORA's metrics are change lead time, deployment frequency and failed deployment recovery time for throughput, and change fail rate and deployment rework rate for instability. [S4]
 - The GDS Service Standard asks for a multidisciplinary team, agile ways of working, and frequent iteration (points 6, 7 and 8). It also asks that success is defined and performance data published (point 10). [S5]
 
+## How the best in this trade actually work
+
+Methods to run, each with its source and its evidence grade. `strong`: measured, or defined by
+the body that owns it. `weak`: respected guidance with no measurement behind it, so drop it
+when this project's own numbers disagree. Every source here was opened on 30 December 2026.
+
+- **Limit work in progress to the people who can do it.** Give each stage of the board a maximum, set it by capacity (DORA's example: four pairs of developers, no more than four cards in development), and pull the next task only when one leaves. When somebody is idle, do not raise the limit: clear what the work is waiting for. Here that includes work waiting for a head's ruling. DORA says its research shows the limits help drive better delivery performance, particularly with visual displays and feedback from monitoring. The page gives no figure, and the sizing rule is its advice. [S20] `strong`
+- **Measure the queue with four numbers.** Work in progress, throughput, work item age and cycle time are the Kanban Guide's four mandatory flow metrics. Read age first, because it is the only one that says how long an unfinished task has been open. Turn past cycle times into an expectation with a probability, in the guide's form: "85% of work items will be finished in eight days or less". Strong for what the metrics are, which the guide defines. Reading age first is our advice, and the guide offers no measurement that tracking them speeds delivery. [S21] `strong`
+- **Check a promised queue time with Little's Law.** Average items in the system equals average arrival rate times average time in the system, so 12 open reports and 4 rulings an hour means about 3 hours each while arrivals keep pace with rulings. To shorten the wait at the same rate, cut what is open. The law is proved, and it holds exactly over a measured period. It gives averages, never one task's finish time, and its author says it is for measurement, not for forecasting. [S22] `strong`
+- **Make every estimate start from the last similar task.** Before giving an ETA, write down how long similar tasks really took, then describe how this one would end at that usual time. In an experiment with 123 students, 60.0% of those who did both finished by their own predicted time, against 29.3% with no prompt. Only recalling the past gave 38.1%, not significantly better than no prompt. The limits: it was a one-hour assignment, and the estimates were less optimistic but no more accurate. [S23] `strong`
+- **Record a decision once, and supersede it instead of reopening it.** Write the context, the decision, its status and its consequences in one or two pages. A later change gets a new record, and the old one stays, marked superseded. When somebody asks to reopen it, ask what in the recorded context has changed. That question is our use of the format. The evidence is the author's own report from a few software projects. [S24] `weak`
+- **Own the order of the work, and leave the how to those who do it.** The Scrum Guide makes one person, the Product Owner, accountable for ordering the backlog, and says of the Developers: "No one else tells them how to turn Product Backlog items into Increments of value." Here the manager sets what lands before what, and the technical head and staff settle the method. Applying the rule to those roles is our reading, and the guide gives no measurement. [S3] `weak`
+
 ## In this company
 
 - The deliverable is a task graph with its dependencies and one named integration owner. The role answers "What has to land before what?" and is verified by the Chief of Staff, the commander. [L1]
@@ -82,10 +97,13 @@ work looks like in that trade and the check this role runs to judge it.
 | `qa-analyst-and-tester` | Reproduction steps for each defect found, documented so the test can be repeated. [L1] [S13] | Rerun one reproduction. QA reports to this role, never to the technical head whose work it tests. [L1] |
 | `information-security-analyst` | Security findings with severity and reproduction, from risk assessments and tests. [L1] [S14] | Findings are stated against a named requirement set, such as OWASP ASVS 5.0.0, not against a feeling. [S16] |
 | `penetration-tester` | Exploit evidence or a clean result, with findings documented. [L1] [S15] | A claimed exposure has the exploit evidence attached. A prediction is not a finding. [L1] |
+| `devops-engineer` | A release pipeline and environment definitions, with the log of a rehearsed release and rollback. [L4] | Read the rehearsal log for both halves, the release and the rollback, and check that Rafiul's typed approval is on record before any real deploy. [L2] [L4] |
+| `prompt-and-evals-engineer` | Every spawn prompt is on record, and each project has an eval set that scores one prompt version against another. [L4] | Read the prompt before the agent is spawned, and send back one that omits the task's proof envelope. [L5] |
+| `session-continuity-coordinator` | Each working agent has a current checkpoint, and a resume has been tried from the record alone. [L4] | Run `resume` for one agent and check that its next step can be started cold from what it prints. [L5] |
 
 ## Verifies
 
-The catalogue names this role as the verifier of five designations. For each, the
+The catalogue names this role as the verifier of seven designations. For each, the
 evidence it demands and the rerun it does, under the protocol's verdict rules: the
 verdict's `--evidence` is this role's own rerun, and `--by` is this role's id. [L2]
 
@@ -96,6 +114,8 @@ verdict's `--evidence` is this role's own rerun, and `--by` is this role's id. [
 | `qa-analyst-and-tester` | Reproduction steps for each defect found. [L1] | Follow one reproduction step by step and see the defect. [L1] [S13] |
 | `information-security-analyst` | Security findings with severity and reproduction. [L1] | Reproduce the highest-severity finding. [L1] |
 | `it-project-manager` | A schedule with a critical path. [L1] | Walk the critical path against the task graph and check that no dependency is missing. [L1] [S12] |
+| `prompt-and-evals-engineer` | The recorded prompt per agent, and the eval set with its scores by prompt version. [L4] | Rerun one eval case on the prompt version claimed to be better, and compare the score. [L4] |
+| `session-continuity-coordinator` | The checkpoint register, and the output of one resume. [L4] | Run `resume` for a different agent from the one shown, and compare it with the register. [L4] [L5] |
 
 ## Skills to load
 
@@ -143,10 +163,19 @@ verdict's `--evidence` is this role's own rerun, and `--by` is this role's id. [
 | S17 | https://www.w3.org/TR/WCAG22/ | W3C Web Content Accessibility Guidelines 2.2: principles, conformance levels | opened 2026-12-29 | W3C Recommendation, 12 December 2024 |
 | S18 | https://12factor.net/ | The Twelve-Factor App | opened 2026-12-29 | no date on the page |
 | S19 | https://adr.github.io/ | Architectural Decision Records: what an AD and an ADR are | opened 2026-12-29 | no date on the page |
-| L1 | docs/ROLE-CATALOGUE.md | rows 3, 4, 38-47; sections 19 (span of control), 21 (who verifies whom), 25 (what Rafiul gets) | opened 2026-12-29 | this repo |
+| S20 | https://dora.dev/capabilities/wip-limits/ | DORA, the work in process limits capability | opened 2026-12-30 | no date on the page |
+| S21 | https://kanbanguides.org/the-kanban-guide/2025.5/ | The Kanban Guide: definition of workflow, service level expectation, flow metrics | opened 2026-12-30 | version 2025.5, 1 May 2025 |
+| S22 | https://people.cs.umass.edu/~emery/classes/cmpsci691st/readings/OS/Littles-Law-50-Years-Later.pdf | John D. C. Little, "Little's Law as Viewed on Its 50th Anniversary", Operations Research 59(3), a university-hosted copy | opened 2026-12-30 | 2011 |
+| S23 | https://web.mit.edu/curhan/www/docs/Articles/biases/67_J_Personality_and_Social_Psychology_366,_1994.pdf | Buehler, Griffin and Ross, "Exploring the 'Planning Fallacy'", Journal of Personality and Social Psychology 67(3), a university-hosted copy; the figures are Study 4, Table 4 | opened 2026-12-30 | 1994 |
+| S24 | https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions | Michael Nygard, "Documenting Architecture Decisions" | opened 2026-12-30 | 15 November 2011 |
+| L1 | docs/ROLE-CATALOGUE.md | rows 3, 4, 39-48; sections 19 (span of control), 21 (who verifies whom), 25 (what Rafiul gets) | opened 2026-12-29 | this repo |
 | L2 | docs/PROTOCOL.md | sections 3 (evidence), 6 (hard gates), 7 (inbox), 9 (verdicts) | opened 2026-12-29 | this repo |
-| L3 | runs/2026-12-29-army-the-guards-close-what-is-open-count/BRIEF.md | the `mgr` role block and standing orders | opened 2026-12-29 | this repo |
+| L3 | docs/ORG-PATTERNS.md | "The three standing roles", and what each one owns and must not touch | opened 2026-12-29 | this repo |
+| L4 | docs/ROLE-CATALOGUE.md | rows 49, 50 and 75, with the boundary notes under their tables | opened 2026-12-30 | this repo |
+| L5 | docs/PROTOCOL.md | section 2 (checkpoint and resume), section 12 (a spawn prompt is ruled before the agent spawns) | opened 2026-12-30 | this repo |
 
 ## Tried and not used
 
 - https://www.pmi.org/standards/pmbok returned HTTP 403.
+- https://www.gao.gov/products/gao-16-89g and its PDF, the GAO Schedule Assessment Guide, returned HTTP 403 on 30 December 2026.
+- https://pubsonline.informs.org/doi/10.1287/opre.1110.0940, the publisher's page for S22, returned HTTP 403 on 30 December 2026. The paper was read from the university copy instead.

@@ -20,9 +20,9 @@ before(() => {
   runId = sb.newRun({
     objective: 'Ship the handoff protocol with proof.',
     agents: [
-      { id: 'th-test', name: 'Test head', role: 'tech-head', title: 'Verifier', model: 'opus', reportsTo: null, skills: ['code-review-and-quality'] },
-      { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development', 'mp-handoff'] },
-      { id: 'cap-agent', name: 'Cap agent', role: 'staff', title: 'Filler', model: 'opus', reportsTo: 'th-test', skills: [] },
+      { id: 'th-test', name: 'Test head', role: 'tech-head', designation: 'architect', title: 'Verifier', model: 'opus', reportsTo: null, skills: ['code-review-and-quality'] },
+      { id: 'staff-a', name: 'Staff A', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development', 'mp-handoff'] },
+      { id: 'cap-agent', name: 'Cap agent', role: 'staff', designation: 'software-developer', title: 'Filler', model: 'opus', reportsTo: 'th-test', skills: [] },
     ],
   })
 })

@@ -11,6 +11,7 @@ import { MATERIAL as M } from '@/lib/office/palette'
 import { DESK_D, ceoSpot, pathBetween, type Desk, type Floor } from '@/lib/office/layout'
 import { pointAlong, type AgentFrame, type OfficeFrame, type RestPose, type Trip } from '@/lib/office/movement'
 import { meetingSeats } from '@/lib/office/rooms'
+import { NOT_STARTED } from '@/lib/started'
 import type { BrandColours } from './brand'
 import { deskToWorld } from './camera'
 // r3-avatar: the figure lives in components/character so the board card draws the same person.
@@ -19,8 +20,9 @@ import { shirt, POSE_WORD, CARD_POSE, RAFIUL } from '@/components/character/pose
 
 export { Person }
 
-export function stateWord(f: AgentFrame | undefined): string {
-  return f ? POSE_WORD[f.pose] : 'unknown'
+/** `unstarted`: hired, and nobody has started them. Their pose stays; only the word changes. */
+export function stateWord(f: AgentFrame | undefined, unstarted = false): string {
+  return unstarted ? NOT_STARTED : f ? POSE_WORD[f.pose] : 'unknown'
 }
 
 interface PeopleProps {
@@ -316,7 +318,7 @@ export function tripFeedWord(trip: Pick<Trip, 'kind' | 'carrying' | 'dropped'>):
   }
 }
 
-export function labelAnchors(floor: Floor, frame: OfficeFrame, meeting: string[] = []): LabelAnchor[] {
+export function labelAnchors(floor: Floor, frame: OfficeFrame, meeting: string[] = [], unstarted?: Set<string>): LabelAnchor[] {
   const out: LabelAnchor[] = []
   const places = meetingPlaces(floor, seatedIds(frame, meeting))
   const ceo = ceoPlaces(floor, frame)
@@ -363,7 +365,7 @@ export function labelAnchors(floor: Floor, frame: OfficeFrame, meeting: string[]
       key: `desk:${desk.agentId}`, x: w.x, z: w.z,
       y: atDesk ? (pose === 'standing' ? 2.0 : 1.62) : 1.25,
       kind: 'desk', agentId: desk.agentId, name: desk.name, title: desk.label,
-      word: walking ? 'away from desk' : stateWord(f), pose,
+      word: walking ? 'away from desk' : stateWord(f, unstarted?.has(desk.agentId)), pose,
     })
   }
   const a = frame.active

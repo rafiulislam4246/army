@@ -15,11 +15,11 @@ const sb = sandbox()
 after(() => sb.cleanup())
 
 const ROSTER = [
-  { id: 'mgr', name: 'Manager', role: 'manager', title: 'Manager', model: 'opus', reportsTo: null, skills: [] },
-  { id: 'th-a', name: 'Head A', role: 'tech-head', title: 'Head', model: 'opus', reportsTo: 'mgr', skills: [] },
-  { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-a', skills: [] },
-  { id: 'staff-b', name: 'Staff B', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-a', skills: [] },
-  { id: 'qa-a', name: 'QA A', role: 'qa', title: 'QA', model: 'opus', reportsTo: 'mgr', skills: [] },
+  { id: 'mgr', name: 'Manager', role: 'manager', department: 'executive', designation: 'delivery-manager', title: 'Manager', model: 'opus', reportsTo: null, skills: [] },
+  { id: 'th-a', name: 'Head A', role: 'tech-head', designation: 'architect', title: 'Head', model: 'opus', reportsTo: 'mgr', skills: [] },
+  { id: 'staff-a', name: 'Staff A', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-a', skills: [] },
+  { id: 'staff-b', name: 'Staff B', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-a', skills: [] },
+  { id: 'qa-a', name: 'QA A', role: 'qa', designation: 'qa-analyst-and-tester', title: 'QA', model: 'opus', reportsTo: 'mgr', skills: [] },
 ]
 
 function fresh() { return sb.newRun({ agents: ROSTER }) }
@@ -123,8 +123,8 @@ test('refused: closing a meeting the run does not have', () => {
 test('refused: an agent calling a meeting for a run it is not on', () => {
   const runA = fresh()
   const runB = sb.newRun({ agents: [
-    { id: 'mgr-b', name: 'Other manager', role: 'manager', title: 'Manager', model: 'opus', reportsTo: null, skills: [] },
-    { id: 'staff-x', name: 'Staff X', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'mgr-b', skills: [] },
+    { id: 'mgr-b', name: 'Other manager', role: 'manager', department: 'executive', designation: 'delivery-manager', title: 'Manager', model: 'opus', reportsTo: null, skills: [] },
+    { id: 'staff-x', name: 'Staff X', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'mgr-b', skills: [] },
   ] })
   // mgr-b is a real agent, on run B. It cannot call a meeting on run A.
   refused(runA, ['meeting', '--run', runA, '--called-by', 'mgr-b', '--about', 'Sync', '--with', 'th-a'], /mgr-b is not an agent on this run/)
@@ -217,7 +217,7 @@ test('refused: a finished agent, as caller or attendee', () => {
 })
 
 test('refused: more people than the table seats', () => {
-  const big = [ROSTER[0], ...Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, name: `S${i}`, role: 'staff', title: 'B', model: 'opus', reportsTo: 'mgr', skills: [] }))]
+  const big = [ROSTER[0], ...Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, name: `S${i}`, role: 'staff', designation: 'software-developer', title: 'B', model: 'opus', reportsTo: 'mgr', skills: [] }))]
   const runId = sb.newRun({ agents: big })
   refused(runId, ['meeting', '--run', runId, '--called-by', 'mgr', '--about', 'All hands', '--with', 's0,s1,s2,s3,s4,s5'], /the meeting room seats 6; this meeting has 7/)
   assert.equal(sb.run('meeting', '--run', runId, '--called-by', 'mgr', '--about', 'All hands', '--with', 's0,s1,s2,s3,s4').code, 0)

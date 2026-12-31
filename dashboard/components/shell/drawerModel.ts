@@ -7,11 +7,11 @@
 // staff-office's OfficeView takes the same value as `projectFilter`, so the CEO door
 // count and the drawer's tab counts read the same set.
 
-export type DrawerTab = 'approvals' | 'orders' | 'reports'
-export const DRAWER_TABS: DrawerTab[] = ['approvals', 'orders', 'reports']
+export type DrawerTab = 'approvals' | 'orders' | 'reports' | 'conversation'
+export const DRAWER_TABS: DrawerTab[] = ['approvals', 'orders', 'reports', 'conversation']
 
 export function parseDrawerTab(v: string | null | undefined): DrawerTab {
-  return v === 'orders' || v === 'reports' ? v : 'approvals'
+  return v === 'orders' || v === 'reports' || v === 'conversation' ? v : 'approvals'
 }
 
 interface RunLike { runId: string }
@@ -36,18 +36,20 @@ export function asksForDrawer<A extends AskLike>(asks: A[], runs: RunLike[], top
 interface AgentLike { id: string; reportsTo?: string | null; reports?: { verdict?: string | null; to?: string | null }[] }
 
 /**
- * Reports waiting for Rafiul (the rule agreed with staff-office): an agent's latest report
- * is 'submitted' and goes to nobody on the roster, or its author reports to nobody.
+ * Reports waiting for Rafiul (the rule agreed with staff-office): every report nobody has ruled
+ * on, not only an agent's latest, that goes to nobody on the roster, or whose author reports to nobody.
  * Reports to a head are the head's to rule on and do not count.
  */
-export function waitingReportCount(runs: { agents?: AgentLike[] }[]): number {
+export function waitingReportCount(runs: { phase?: string; agents?: AgentLike[] }[]): number {
   let n = 0
   for (const run of runs) {
+    if (run.phase === 'done' || run.phase === 'stopped') continue   // lib/reports.ts runEnded: nothing waits there
     const roster = new Set((run.agents ?? []).map((a) => a.id))
     for (const a of run.agents ?? []) {
-      const last = a.reports?.[a.reports.length - 1]
-      if (!last || last.verdict !== 'submitted') continue
-      if (!a.reportsTo || !last.to || !roster.has(last.to)) n++
+      for (const r of a.reports ?? []) {
+        if (!r || (r.verdict && r.verdict !== 'submitted')) continue   // lib/reports.ts isOpenReport
+        if (!a.reportsTo || !r.to || !roster.has(r.to)) n++
+      }
     }
   }
   return n

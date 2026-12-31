@@ -30,7 +30,7 @@ export const MEETING_SEATS = 6
 /** One line: the about and the outcome are read on the floor and in the feed. */
 export const TEXT_MAX = 200
 
-const HUMAN = new Set(['rafiul', 'human', 'owner', 'ceo', 'me', 'you'])
+export const HUMAN = new Set(['rafiul', 'human', 'owner', 'ceo', 'me', 'you'])
 const CALLERS = new Set(['manager', 'tech-head', 'commander'])
 const GONE = new Set(['done', 'failed'])
 

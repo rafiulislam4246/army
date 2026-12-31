@@ -2,8 +2,6 @@
 
 Run a project with an agent team instead of one agent, and watch it happen.
 
-**New here? Start with [SETUP.md](SETUP.md)** — clone, install, first run.
-
 A run has a chain of command: a commander (the Claude session talking to Rafiul), a
 manager owning sequencing, a technical head per workstream who reruns every check, and
 staff doing the work. Nothing reaches Rafiul that someone has not verified by running
@@ -58,7 +56,7 @@ and belongs where it will not interrupt.
 Plan mode ends by printing the command to paste:
 
 ```bash
-cd <the project you are working on> && claude --permission-mode bypassPermissions "/myarmy run <runId>"
+cd /Users/rafiulislam/Work/n8n && claude --permission-mode bypassPermissions "/myarmy run <runId>"
 ```
 
 `bypassPermissions` silences the harness asking about tool calls. It does not touch the
@@ -74,7 +72,7 @@ to expect.
 ## Start it
 
 ```bash
-cd <army>/dashboard
+cd /Users/rafiulislam/Work/n8n/army/dashboard
 npm install        # first time only
 npm run dev        # http://localhost:7777
 ```
@@ -152,7 +150,7 @@ Each entry in `army.json.agents`:
 ## CLI
 
 ```bash
-node <army>/bin/army.mjs <command> [flags]
+node /Users/rafiulislam/Work/n8n/army/bin/army.mjs <command> [flags]
 ```
 
 `node bin/army.mjs help` prints the canonical list.
@@ -172,7 +170,7 @@ node <army>/bin/army.mjs <command> [flags]
 
 | Command | Flags | Does |
 |---|---|---|
-| `hire` | `--run <id>` · `--id <agentId>` · `--name "..."` · `--role <role>` · `--title "..."` · `--reports-to <agentId>` · `--skills a,b` · `--tools a,b` | Adds or updates one agent |
+| `hire` | `--run <id>` · `--id <agentId>` · `--name "..."` · `--role <role>` · `--title "..."` · `--reports-to <agentId>` · `--skills a,b` · `--tools a,b` | Adds one new agent. Refused for an id already on the run, and on a run that is done or stopped |
 | `status` | `--run <id>` · `--agent <id>` · `--state <state>` · `--task "..."` · `--note "..."` · `--eta <minutes>` | Where an agent is and when it lands |
 | `task` | `--run <id>` · `--id <taskId>` · `--title "..."` · `--owner <agentId>` · `--state todo\|doing\|review\|done\|blocked` · `--evidence "..."` | Creates or moves a task |
 | `log` | `--run <id>` · `--agent <id>` · `--level info\|ok\|warn\|fail` · `--msg "..."` | One line into the activity feed |
@@ -232,9 +230,9 @@ waits regardless of autopilot. Agents are told to tag such requests in
 starts. Running it again mid-run wipes every agent's live state, task and ETA. Add a
 late joiner with `hire`.
 
-**`hire` on an existing agent resets it.** Any flag you omit goes back to its default:
-`state` to `idle`, `task`, `note` and `eta` cleared, `title` back to the role. Never
-re-run `hire` on a working agent.
+**`hire` never touches an agent that is already there.** Hiring an id that is on the run is
+refused and nothing changes. Use `status` to move an agent along and `model` to change its
+model.
 
 ---
 
@@ -245,6 +243,17 @@ re-run `hire` on a working agent.
 | `bin/army.mjs` | The state CLI |
 | `dashboard/` | Next.js dashboard, port 7777 |
 | `docs/PROTOCOL.md` | Standing orders pasted into every subagent prompt |
-| `docs/ORG-PATTERNS.md` | The five team shapes, and the coordination ceiling |
+| `docs/ORG-PATTERNS.md` | The five team shapes, the standing roles every run carries, and the coordination ceiling |
+| `docs/DECISION-MODEL.md` | Who decides what, and which actions can never be undone from inside |
+| `docs/ROLE-STANDARD.md` | What a researched role doc must contain |
+| `docs/ROLE-CATALOGUE.md` | Every designation, by department, with its source |
+| `docs/RAFIUL-REQUESTS.md` | Everything Rafiul asked for, with its status. Read it at the start of every session |
+| `docs/MISTAKES.md` | What went wrong, and what now prevents it |
+| `docs/AUDIT-2026-12-30.md` | Why work comes back, measured, and the plan to fix it |
+| `docs/ROADMAP.md` | Where the system stands and what is left |
+| `docs/ARCHITECTURE-GAPS.md` | The gaps the mistakes point at |
+| `docs/ARCHITECTURE-LIVENESS.md` | How a run stalls on an agent that is gone, and the fixes |
+| `docs/SCRATCH-DASHBOARD.md` | How to run a test dashboard without breaking the real one |
+| `docs/NEXXOREX-TOKENS.md` | The design tokens the dashboard uses |
 | `runs/` | One directory per run |
 | `~/.claude/skills-library/myarmy/SKILL.md` | The skill that drives all of it |

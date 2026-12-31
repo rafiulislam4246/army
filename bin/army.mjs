@@ -5,6 +5,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import crypto from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 // ---- M12/M10 shared modules (staff-mcp, r2-mcp / r2-cost) -------------------------
 import { humanByRefusal, escalationRefusal, approvalRefusal, isHumanName, agentIdRefusal, idFlagRefusal } from './answer-guard.mjs'
@@ -14,20 +16,38 @@ import { detailIsRoutine } from './autopilot-detail.mjs'   // r2-qafix-cli (qa-r
 import { planRefusals, phaseRefusal, liveWorkRefusal, workOnRecordRefusal, PLAN_PHASES } from './plan-validate.mjs'   // r3-staffing (qa-r3 P3-P6): shared with /staffing
 import { meetingCommands } from './meeting-lib.mjs'   // r3-meeting (staff-life): army meeting, meeting:close
 import { commandRefusal as plainCommandRefusal, PLAIN_FIELDS } from './plain-check.mjs'   // r3-plain (staff-plain): PROTOCOL.md section 11
-import { isOpen, minutesSince, fmtAge, openFromRafiul, openLine, inboxView, staleMinutes, agentBeatAge, runBeatAge, HOLD_STATES, holdKind, parseUntil, liftedHolds, holdLifted, inFlightFor, obligations, obligationLine, holdBroken, brokenHolds, holdKey, brokenLine, selfHoldRefusal, owedVerdicts, CONTROL_REFS } from './guards.mjs'   // r5 guards (staff-guards)
+import { threadCommands, TWICE } from './thread-lib.mjs'   // S8, S11: army thread:list, thread:read, thread:say, thread:wait, thread:brief
+import { tryLock, holds, release, holderOf } from './run-lock.mjs'   // s-stale
+import * as org from './org-lib.mjs'   // O2: which folder a run lives in
+import { isOpen, minutesSince, fmtAge, openFromRafiul, openLine, ordersHolding, overdueFor, overdueLine, replyCommand, inboxView, staleMinutes, agentBeatAge, runBeatAge, HOLD_STATES, holdKind, parseUntil, liftedHolds, holdLifted, inFlightFor, obligations, obligationLine, holdBroken, brokenHolds, holdKey, brokenLine, selfHoldRefusal, owedVerdicts, CONTROL_REFS, SUPERVISOR_ID, SUPERVISOR_NAME, personRefusal, reportScope, sameWork, sendBacks, unfinishedTasks, LESSONS_PROPOSED, namesLessons, proposedLessons, lessonAsk, lessonsEdited, lessonApprovalRefusal, countedFindings, parseFindings, FINDING_KINDS, parseUsed, isReason, dashboardDown, startsNewTask, isUnstarted, startWays, commanderOf, liveness } from './guards.mjs'   // r5 guards (staff-guards)
 // ---- end M12/M10 shared modules ------------------------------------------------------
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const RUNS = path.join(ROOT, 'runs')
+const CLI = `node ${path.join(ROOT, 'bin', 'army.mjs')}`   // S21: a printed command runs from any folder
 
 function nowIso() { return new Date().toISOString() }
 // process.exit skips `finally`, so a refusal inside a locked command would leave the
 // lock behind and stall the next command for LOCK_STALE_MS. Release what we hold.
 const HELD_LOCKS = new Set()
-function die(msg) {
-  for (const l of HELD_LOCKS) { try { fs.rmdirSync(l) } catch { /* already gone */ } }
-  process.stderr.write(`army: ${msg}\n`); process.exit(1)
+let goingOn = false
+// `advice` is what to do next. It is left out where the command goes on: see orReason.
+function die(msg, advice = '') {
+  if (goingOn) throw new Error(msg)
+  for (const token of HELD_LOCKS) release(token)
+  process.stderr.write(`army: ${msg}${advice}\n`); process.exit(1)
 }
+// S8: the reason `fn` could not finish, or null when it did. Only for `thread:say`, whose turn is
+// already kept: ending the command there would make its caller say it twice. Inside `fn`, whatever
+// would end the command comes back here instead, a lock that stays taken included.
+function orReason(fn) {
+  goingOn = true
+  try { fn(); return null } catch (e) { return e.message } finally { goingOn = false }
+}
+
+// O2: where a run is, and every run there is. A damaged orgs.json ends the command.
+function orDie(find) { try { return find() } catch (e) { return die(e.message) } }
+const runPath = (runId) => orDie(() => org.runPath(ROOT, runId))
+const runDirs = () => orDie(() => org.runDirs(ROOT))
 
 // A missing file is the fallback. A file that is there but will not parse is
 // refused, never replaced: every command here is read-modify-write, so treating a
@@ -49,11 +69,10 @@ function readJsonLoose(file, fallback) {
 }
 
 function refuseCorrupt(file, why) {
-  const rel = path.relative(RUNS, file)
-  if (!rel.startsWith('..') && !path.isAbsolute(rel) && rel.includes(path.sep)) {
-    const runId = rel.split(path.sep)[0]
+  const dir = orDie(() => org.runDirOf(ROOT, file))
+  if (dir) {
     try {
-      fs.appendFileSync(path.join(RUNS, runId, 'events.ndjson'), `${JSON.stringify({
+      fs.appendFileSync(path.join(dir, 'events.ndjson'), `${JSON.stringify({
         at: nowIso(), kind: 'log', level: 'fail',
         msg: `REFUSED: ${path.basename(file)} is unreadable (${why}). Nothing was written; it needs a human to repair it.`,
       })}\n`)
@@ -76,10 +95,11 @@ function readControl(file, fallback) {
   return c
 }
 
-// Run ids are directory names under runs/. Anything else (a slash, .., an absolute
-// path) would read or write outside it (qa-gates 10).
+// Run ids are directory names. Anything else (a slash, .., an absolute
+// path) would read or write outside the folder of runs (qa-gates 10).
+const isRunId = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(v) && !v.includes('..')
 function checkRunId(runId) {
-  if (typeof runId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(runId) || runId.includes('..')) {
+  if (!isRunId(runId)) {
     die(`bad run id ${JSON.stringify(runId)}: letters, digits, dot, dash and underscore only, no slash or ..`)
   }
   return runId
@@ -92,59 +112,67 @@ function checkRunId(runId) {
 const SLEEPER = new Int32Array(new SharedArrayBuffer(4))
 function sleepSync(ms) { Atomics.wait(SLEEPER, 0, 0, ms) }
 
-const LOCK_STALE_MS = 10000
 const LOCK_WAIT_MS = 20000
 
 function withLock(runId, fn) {
-  const dir = path.join(RUNS, runId)
+  const dir = runPath(runId)
   if (!fs.existsSync(dir)) return fn()
   return lockDir(dir, `run ${runId}`, fn)
 }
 
+// How the lock is taken, kept and taken over: bin/run-lock.mjs.
 function lockDir(dir, what, fn) {
   const lock = path.join(dir, '.lock')
   const started = Date.now()
-  for (;;) {
-    try { fs.mkdirSync(lock); HELD_LOCKS.add(lock); break } catch (err) {
-      if (err.code !== 'EEXIST') throw err
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) {
-          fs.rmdirSync(lock)   // the holder died; take it over
-          continue
-        }
-      } catch { /* the holder released it between our stat and now */ }
-      if (Date.now() - started > LOCK_WAIT_MS) die(`timed out waiting for the lock on ${what}`)
-      sleepSync(20 + Math.floor(Math.random() * 60))
+  let token
+  while (!(token = tryLock(lock))) {
+    if (Date.now() - started > LOCK_WAIT_MS) {
+      const pid = holderOf(lock)
+      die(`timed out waiting for the lock on ${what}${pid ? `: process ${pid} holds it. If it stays that way, report process ${pid} to the commander; an agent does not end a process it did not start` : ''}`, '. Run the command again')
     }
+    sleepSync(20 + Math.floor(Math.random() * 60))
   }
-  try { return fn() } finally { HELD_LOCKS.delete(lock); try { fs.rmdirSync(lock) } catch { /* already gone */ } }
+  HELD_LOCKS.add(token)
+  try { return fn() } finally { HELD_LOCKS.delete(token); release(token) }
+}
+
+// Around every write under a lock. If the lock is gone, somebody else is writing from newer
+// data: what was read here must not go over it, and the command must not say it worked.
+function stillLocked(file, before, tmp) {
+  if ([...HELD_LOCKS].every(holds)) return
+  if (tmp) fs.rmSync(tmp, { force: true })
+  die(`the lock was lost while this command was working, ${before ? `so ${path.basename(file)} was not written` : `and what it wrote to ${path.basename(file)} may be gone`}`, '. Look at what is on record before you run it again')
 }
 
 function writeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const tmp = `${file}.${process.pid}.tmp`
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2))
+  stillLocked(file, true, tmp)
   fs.renameSync(tmp, file)
+  stillLocked(file, false)
 }
 
 function appendEvent(runId, event) {
-  const file = path.join(RUNS, runId, 'events.ndjson')
+  const file = path.join(runPath(runId), 'events.ndjson')
   fs.mkdirSync(path.dirname(file), { recursive: true })
+  stillLocked(file, true)
   fs.appendFileSync(file, `${JSON.stringify({ at: nowIso(), ...event })}\n`)
   touch(runId)
 }
 
 function touch(runId) {
-  writeJson(path.join(RUNS, runId, 'heartbeat.json'), { at: nowIso() })
+  writeJson(path.join(runPath(runId), 'heartbeat.json'), { at: nowIso() })
 }
 
 function args(argv) {
-  const out = { _: [] }
+  const out = { _: [], [TWICE]: [] }   // S11: a symbol, so no command meets it as a flag
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a.startsWith('--')) {
       const key = a.slice(2)
       const next = argv[i + 1]
+      if (Object.hasOwn(out, key)) out[TWICE].push(key)
       if (next === undefined || next.startsWith('--')) { out[key] = true }
       else { out[key] = next; i++ }
     } else { out._.push(a) }
@@ -155,7 +183,7 @@ function args(argv) {
 function runDir(runId) {
   if (!runId) die('--run <runId> is required')
   checkRunId(runId)
-  const dir = path.join(RUNS, runId)
+  const dir = runPath(runId)
   if (!fs.existsSync(dir)) die(`no such run: ${runId}`)
   return dir
 }
@@ -169,7 +197,7 @@ function loadArmy(runId) {
 
 function saveArmy(runId, army) {
   army.updatedAt = nowIso()
-  writeJson(path.join(RUNS, runId, 'army.json'), army)
+  writeJson(path.join(runPath(runId), 'army.json'), army)
 }
 
 function slug(s) {
@@ -271,11 +299,20 @@ function normaliseText(text) {
   t = [...t].map(ch => CONFUSABLES[ch] || ch).join('')
   const unclassifiable = /[^\x00-\x7f]/.test(t.replace(/[\u2018\u2019\u201c\u201d\u2013\u2014\u2026\u00a0]/g, ''))
   const spaced = ` ${t.replace(/[^a-z0-9]+/g, ' ').trim()} `
-  return { raw: ` ${t} `, spaced, squashed: t.replace(/[^a-z0-9]+/g, ''), unclassifiable }
+  const view = { raw: ` ${t} `, spaced, squashed: t.replace(/[^a-z0-9]+/g, ''), unclassifiable }
+  // s-nag (staff-cli, 30 Dec): "checkpoint" is this project's own word for a saved handoff.
+  // "no-checkpoint. The file is ..." squashed to "checkpointthefile", which holds "pointthe",
+  // so a request about a missing checkpoint was read as "point the domain" and refused as a
+  // deploy. Entries that start with "point" are matched with that one unbroken word masked.
+  // "repoint the", "check point the" and every other entry are read exactly as before.
+  const plain = t.replace(/(?<![a-z0-9])checkpoint(?![a-z0-9])/g, 'checkpt')
+  view.unpointed = plain === t ? view : { raw: ` ${plain} `, spaced: ` ${plain.replace(/[^a-z0-9]+/g, ' ').trim()} `, squashed: plain.replace(/[^a-z0-9]+/g, '') }
+  return view
 }
 
 function textHits(t, word) {
   const w = String(word).toLowerCase()
+  if (/^\s*point/.test(w)) t = t.unpointed   // s-nag: see normaliseText
   if (t.raw.includes(w)) return true
   const ws = w.replace(/[^a-z0-9]+/g, ' ').trim()
   // r2-qafix-cli (staff-mcp, qa-r2 X1-5): an entry written with a space on both sides
@@ -414,10 +451,9 @@ const cmds = {}
 cmds['run:new'] = (a) => {
   const name = a.name || die('--name "<project name>" is required')
   const id = `${new Date().toISOString().slice(0, 10)}-${slug(name)}`
-  const dir = path.join(RUNS, id)
-  if (fs.existsSync(dir)) {
+  if (fs.existsSync(runPath(id))) {
     let n = 2
-    while (fs.existsSync(`${dir}-${n}`)) n++
+    while (fs.existsSync(runPath(`${id}-${n}`))) n++
     return cmdsNew(`${id}-${n}`, a)
   }
   return cmdsNew(id, a)
@@ -450,26 +486,26 @@ function cmdsNew(id, a) {
     stats: { done: 0, total: 0 },
   }
   saveArmy(id, army)
-  writeJson(path.join(RUNS, id, 'control.json'), {
+  writeJson(path.join(runPath(id), 'control.json'), {
     autopilot: false, paused: false, stopRequested: false, updatedAt: nowIso(),
   })
-  writeJson(path.join(RUNS, id, 'approvals.json'), { items: [] })
+  writeJson(path.join(runPath(id), 'approvals.json'), { items: [] })
   appendEvent(id, { kind: 'run', level: 'ok', msg: `Run opened for ${a.name}` })
   process.stdout.write(`${id}\n`)
 }
 
 cmds['run:list'] = () => {
-  if (!fs.existsSync(RUNS)) return process.stdout.write('[]\n')
-  const runs = fs.readdirSync(RUNS)
-    .filter(d => fs.existsSync(path.join(RUNS, d, 'army.json')))
-    .map(d => {
-      const a = readJsonLoose(path.join(RUNS, d, 'army.json'), {})
-      return { runId: d, project: a.project, phase: a.phase, agents: (a.agents || []).length, updatedAt: a.updatedAt }
+  const runs = runDirs()
+    .filter(r => fs.existsSync(path.join(r.dir, 'army.json')))
+    .map(({ runId, dir }) => {
+      const a = readJsonLoose(path.join(dir, 'army.json'), {})
+      return { runId, project: a.project, phase: a.phase, agents: (a.agents || []).length, updatedAt: a.updatedAt }
     })
     .sort((x, y) => String(y.updatedAt).localeCompare(String(x.updatedAt)))
   process.stdout.write(`${JSON.stringify(runs, null, 2)}\n`)
 }
 
+let phaseWas = null
 cmds['phase'] = (a) => {
   const army = loadArmy(a.run)
   const to = a._[0] || a.to || die('phase <name>')
@@ -479,10 +515,15 @@ cmds['phase'] = (a) => {
   if (PLAN_PHASES.includes(to)) { const live = liveWorkRefusal(army, `phase ${to}`); if (live) die(`phase ${to} refused, nothing written:\n  ${live}`) }
   // r5-guard-done: `phase done` is not a way round the `done` guard.
   // r5-live-b6: and it reads the obligations view, as `done` does.
-  if (to === 'done') { const owed = obligations(holdStores(a.run, army)).filter(o => o.owedBy !== 'rafiul'); if (owed.length) die(owedRefusal('phase done', owed)) }
+  if (to === 'done') { const owed = obligations(holdStores(a.run, army)).filter(o => o.owedBy !== 'rafiul'); if (owed.length) die(owedRefusal('phase done', owed, a.run, army))
+    // Row 24: closing says something to Rafiul, and only `done` carries the words.
+    die(`phase done refused, nothing written: it closes the run without a word on record. Close it with\n  done --run ${a.run} --msg "<what you tell Rafiul>"`)
+  }
   // r5 (qa-r5 P7): stopping stays allowed over open items (decided), but the stop records them.
   const leftOpen = to === 'stopped' ? openFromRafiul(readStore(msgFile(a.run)).items).map(x => x.id) : []
+  phaseWas = army.phase   // s-nag: read by the supervisor hook at the bottom
   army.phase = to
+  if (to === 'running' && !army.runningAt) army.runningAt = nowIso()   // row 38
   saveArmy(a.run, army)
   appendEvent(a.run, {
     kind: 'phase', level: leftOpen.length ? 'warn' : 'info',
@@ -504,11 +545,20 @@ cmds['plan'] = (a) => {
     if (Array.isArray(plan.agents)) {
       const next = plan.agents.map(normalizeAgent)
       const refusals = planRefusals(next, { phase: army.phase })   // r3-staffing: dangling reportsTo, cycle, self-report, duplicate id, live run
+      const noDesignation = designationRefusal(next)   // T2 / audit B5
+      if (noDesignation) refusals.push(noDesignation)
+      // s-ids: as in `hire`, whoever assigned a person is another agent, here of this roster.
+      for (const n of next) {
+        if (n.assignedBy && !next.some(x => x !== n && x.id === n.assignedBy)) refusals.push(`${n.id}: assigned by ${n.assignedBy}, and ${n.assignedBy} is ${n.assignedBy === n.id ? 'the same agent' : 'not an agent in this plan'}`)
+      }
       if (refusals.length) die(`plan refused, nothing written:\n  ${refusals.join('\n  ')}`)
       for (const n of next) {
         const was = army.agents.find(x => x.id === n.id)
+        if (was && was.prompts) n.prompts = was.prompts   // a-prompt: the record outlives a re-plan; a plan file cannot supply one
         if (was && was.role !== n.role) die(`plan would change ${n.id} from ${was.role} to ${n.role}. The role picks its capability row; hire a new id instead.`)
+        if (was && was.employeeId && !n.employeeId && n.id !== SUPERVISOR_ID) n.employeeId = was.employeeId   // s-ids: planned again, still the same person
       }
+      giveIds(next, army.agents, a.run)
       army.agents = next
     }
     if (Array.isArray(plan.tasks)) army.tasks = plan.tasks
@@ -640,14 +690,116 @@ function loadCompany() {
   }
 }
 
+// ---- s-ids (docs/PLAN-CONVERSATION.md S2, Rafiul's order msg-my8hgbzq-h024) ----------
+// The agent id belongs to one run. The employee id is the person, the same on every run.
+
+// Who may be written as a person's id, name or "assigned by": guards.mjs personRefusal, on
+// every route (hire, plan --file, company --add, employee). Rafiul assigns people himself on
+// the dashboard; from a shell nothing can show it was him, so that claim is refused too.
+// Whether "assigned by" is an agent of the run is asked where the roster is known.
+const personWhy = ({ id, name, assignedBy }) => personRefusal('id', id) || personRefusal('name', name) || personRefusal('assigned by', assignedBy)
+  || (assignedBy ? idFlagRefusal('--assigned-by', assignedBy) : null)
+
+function knownEmployee(company, id) {
+  const emp = company.employees.find(e => e.id === id) || noEmployee(id)
+  const why = personWhy({ id: emp.id, name: emp.name })   // a record from before the rule
+  if (why) die(`${why} Nothing was changed.`)
+  return emp
+}
+const noEmployee = (id) => die(`no employee ${JSON.stringify(String(id))} in company.json. Nothing was changed. \`army company --list\` shows who there is; \`army company --add --name "..." --department <d>\` adds somebody.`)
+
+// The person's record against the row that would carry their id. Null when they agree.
+function contradiction(emp, x) {
+  for (const k of ['department', 'designation']) {
+    if (x[k] && emp[k] && x[k] !== emp[k]) return `${emp.id} is in ${emp.department}${emp.designation ? ` as ${emp.designation}` : ''}; ${k} ${x[k]} contradicts company.json.`
+  }
+  return null
+}
+const PROGRAM = `${SUPERVISOR_ID} is a program, not a person, so it never gets an employee id. Nothing was changed.`
+
+// Adds a record and returns it; the caller writes company.json, under its lock. The next
+// number is past every id on record and every id a run still uses, so none is ever reused.
+function addEmployee(company, { id, name, department, designation, floor }) {
+  if (!id) {
+    const used = [...company.employees.map(e => e.id), ...allRuns().flatMap(r => r.army.agents.map(x => x && x.employeeId))]
+    const top = Math.max(0, ...used.map(x => Number((/^emp-(\d+)$/.exec(x || '') || [])[1] || 0)))
+    id = `emp-${String(top + 1).padStart(3, '0')}`
+  }
+  const emp = { id, name: name || id, department, designation: designation || null, floor, createdAt: nowIso() }
+  company.employees.push(emp)
+  return emp
+}
+// Every person in a planned roster has an id: a named one must exist, fit the row and appear
+// once; the rest are new people and get one. All of it is checked before anything is written.
+// A plan is drafted more than once, so where a record still says what the last draft of this
+// row said, it follows the new draft, unless the person is on another run too.
+function giveIds(agents, before, runId) {
+  const persons = agents.filter(x => x.id !== SUPERVISOR_ID)
+  withCompany((company) => {
+    const seen = new Map()
+    let changed = false
+    for (const x of persons.filter(p => p.employeeId)) {
+      const emp = knownEmployee(company, x.employeeId)
+      const was = before.find(p => p.id === x.id && p.employeeId === emp.id)
+      if (was && !allRuns().some(r => r.runId !== runId && r.army.agents.some(p => p && p.employeeId === emp.id))) {
+        for (const k of ['name', 'department', 'designation', 'floor']) {
+          if (emp[k] === was[k] && emp[k] !== x[k] && x[k] !== undefined) { emp[k] = x[k]; changed = true }
+        }
+      }
+      const why = contradiction(emp, x)
+      if (why) die(`plan refused, nothing written:\n  ${x.id}: ${why}`)
+      if (seen.has(x.employeeId)) die(`plan refused, nothing written:\n  ${seen.get(x.employeeId)} and ${x.id} are both ${x.employeeId}. One person has one place on a run.`)
+      seen.set(x.employeeId, x.id)
+    }
+    const fresh = persons.filter(p => !p.employeeId)
+    for (const x of fresh) x.employeeId = addEmployee(company, { ...x, id: null, name: x.name || x.id }).id
+    if (fresh.length || changed) writeJson(COMPANY_FILE, company)
+  })
+}
+const withCompany = (fn) => lockDir(ROOT, 'company.json', () => fn(loadCompany()))
+
+// Attach an employee id to an agent already on the run. One field of the row changes.
+// With no --to, the person gets a new record made from the row.
+cmds['employee'] = (a) => {
+  const army = loadArmy(a.run)
+  if (['done', 'stopped'].includes(army.phase)) die(`employee refused: this run is ${army.phase}, and ids are not given out on finished runs. Nothing was changed.`)
+  if (!given(a.agent)) die('--agent <agentId> is required: who on this run gets the id')
+  const agent = army.agents.find(x => x.id === a.agent) || die(`no agent ${a.agent} in run ${a.run}`)
+  if (agent.id === SUPERVISOR_ID) die(PROGRAM)
+  if (a.to !== undefined && !given(a.to)) die('--to needs an employee id. Leave it out to make a new record for this person.')
+  if (agent.employeeId) {
+    if (!given(a.to) || a.to === agent.employeeId) return console.log(`${agent.id}: employee ${agent.employeeId} already, nothing changed`)
+    die(`${agent.id} is already ${agent.employeeId}. An id is one person's for good, so it is never swapped. Nothing was changed.`)
+  }
+  withCompany((company) => {
+    let emp
+    if (given(a.to)) {
+      emp = knownEmployee(company, a.to)
+      const twin = army.agents.find(x => x.employeeId === emp.id)
+      if (twin) die(`${emp.id} is already on this run as ${twin.id}. One person has one place on a run. Nothing was changed.`)
+      const why = contradiction(emp, agent)
+      if (why) die(`${why} Nothing was changed.`)
+    } else {
+      const why = personWhy({ id: agent.id, name: agent.name })
+      if (why) die(why)
+      emp = addEmployee(company, { name: agent.name, ...placeAgent(agent, agent.role) })
+      writeJson(COMPANY_FILE, company)
+    }
+    agent.employeeId = emp.id
+    saveArmy(a.run, army)
+    appendEvent(a.run, { kind: 'employee', agent: agent.id, level: 'ok', msg: `${agent.name} has an employee id now: ${emp.id}` })
+    console.log(`${agent.id}: employee ${emp.id}, ${emp.name}, ${emp.designation || 'no designation'}, ${emp.department} (floor ${emp.floor})`)
+  })
+}
+// ---- end s-ids ---------------------------------------------------------------------
+
 // What every run on this machine is doing right now. The ceiling is per machine,
 // not per project: three runs of six is eighteen concurrent agents, which thrashes.
 const CEILING = 8
 const ACTIVE = new Set(['working', 'verifying', 'blocked', 'waiting'])
 function allRuns() {
-  if (!fs.existsSync(RUNS)) return []
-  return fs.readdirSync(RUNS)
-    .map(d => ({ runId: d, army: readJsonLoose(path.join(RUNS, d, 'army.json'), null) }))
+  return runDirs()
+    .map(({ runId, dir }) => ({ runId, dir, army: readJsonLoose(path.join(dir, 'army.json'), null) }))
     .filter(r => r.army && Array.isArray(r.army.agents))
 }
 // r5-guard-ceiling (staff-guards): only the living count. An agent whose last sign of
@@ -687,6 +839,33 @@ function staleNote() {
     + '\n  `army stale` lists them with the command that stops each. It stops nothing itself.'
 }
 
+// ---- T2 / audit B5 (30 Dec 2026): a planned agent carries a designation ------------
+// Without one roleDocsFor() has nothing to resolve: roles/<designation>/ROLE.md is the
+// only place a role's expertise lives, so an agent planned without a designation is
+// given none. 197 of 218 agents hired across every run had none, which is why this is a
+// refusal and not a warning.
+//
+// The one exemption is the supervisor, and it is read off the code rather than guessed:
+// bin/supervisor-lib.mjs ensureSupervisorAgent() hires `supervisor` with
+// `--role qa --department operations` and no --designation, because it is the loop
+// process that watches the run rather than a model session that does trade work
+// (MISTAKES.md row 36). `hire` is deliberately left alone: it is how the supervisor and
+// a late joiner arrive, and it already prints that an agent has no role doc.
+const DESIGNATION_EXEMPT = new Set(['supervisor'])
+
+function designationRefusal(agents) {
+  const missing = (agents || [])
+    .filter(x => x && !x.designation && !DESIGNATION_EXEMPT.has(x.id))
+    .map(x => x.id)
+  if (!missing.length) return null
+  return `${missing.length === 1 ? 'agent' : 'agents'} ${missing.map(id => `"${id}"`).join(', ')} `
+    + `${missing.length === 1 ? 'has' : 'have'} no designation, and expertise cannot reach an agent without one: `
+    + `a role's ROLE.md and TRAINING.md are resolved from the designation, so this agent would be given nothing. `
+    + `Add "designation": "<slug>" to each, from the department it is in `
+    + `(\`army company --in <department>\` lists them; docs/ROLE-CATALOGUE.md is the source).`
+}
+// ---- end T2 ------------------------------------------------------------------------
+
 function roleDocsFor(agent) {
   const docs = []
   const add = (dir, f) => {
@@ -696,13 +875,14 @@ function roleDocsFor(agent) {
   }
   add(agent.designation, 'ROLE.md')
   add(agent.designation, 'TRAINING.md')
+  add(agent.designation, 'LESSONS.md')
   add(agent.role, 'TRAINING.md')
   add(agent.id, 'TRAINING.md')
   return docs
 }
 
 cmds['company'] = (a) => {
-  if (a.add) return lockDir(ROOT, 'company.json', () => companyAdd(a))
+  if (a.add) return withCompany(company => companyAdd(a, company))
   if (a.who) return companyWho(String(a.who))
   if (a.in) return companyIn(a.in === true ? '' : String(a.in))
   if (a.init) {
@@ -713,20 +893,13 @@ cmds['company'] = (a) => {
   return companyList()
 }
 
-function companyAdd(a) {
-  const company = loadCompany()
-  const id = a.id && a.id !== true ? String(a.id) : die('company --add needs --id <employeeId>')
-  if (company.employees.some(e => e.id === id)) die(`${id} is already an employee. One person, one record; assign them to more runs instead.`)
-  const place = placeAgent({ id, department: a.department !== true ? a.department : undefined, designation: a.designation !== true ? a.designation : undefined }, 'staff')
-  const emp = {
-    id,
-    name: a.name && a.name !== true ? String(a.name) : id,
-    department: place.department,
-    designation: place.designation,
-    floor: place.floor,
-    createdAt: nowIso(),
-  }
-  company.employees.push(emp)
+function companyAdd(a, company) {
+  const id = given(a.id) ? a.id : null   // left out, the next free one is given
+  if (!id && !given(a.name)) die('company --add needs --name "<name>"')
+  { const why = (id && agentIdRefusal(id)) || personWhy({ id, name: a.name === true ? null : a.name }); if (why) die(why) }
+  if (id && company.employees.some(e => e.id === id)) die(`${id} is already an employee. One person, one record; assign them to more runs instead.`)
+  const place = placeAgent({ id: id || a.name, department: a.department !== true ? a.department : undefined, designation: a.designation !== true ? a.designation : undefined }, 'staff')
+  const emp = addEmployee(company, { id, name: given(a.name) ? a.name : id, ...place })
   writeJson(COMPANY_FILE, company)
   console.log(`${emp.id}: ${emp.name}, ${emp.designation || 'no designation'}, ${emp.department} (floor ${emp.floor})`)
 }
@@ -811,24 +984,40 @@ function normalizeAgent(x) {
   }
   const place = placeAgent(x, role)
   // r5 (staff-guards, qa-r5 P1/P2): no agent may carry Rafiul's identity, in any spelling.
+  const notText = ['id', 'name', 'assignedBy'].find(k => x[k] !== undefined && x[k] !== null && typeof x[k] !== 'string')
+  if (notText) die(`agent ${JSON.stringify(x.id ?? x.name)}: ${personRefusal(notText === 'assignedBy' ? 'assigned by' : notText, x[notText])}`)
   const newId = x.id || slug(x.name || x.role)
   const idWhy = agentIdRefusal(newId)
   if (idWhy) die(`hire --${idWhy}`)
+  // s-ids: the supervisor's name and attribution come from the code, whatever was asked for.
+  const program = newId === SUPERVISOR_ID
+  const claim = program ? null : personWhy({ id: newId, name: x.name, assignedBy: x.assignedBy })
+  if (claim) die(`agent "${newId}": ${claim}`)
+  // s-stale: nobody reports to Rafiul by name; the top of a run reports to nobody.
+  const headWhy = personRefusal('head', x.reportsTo) || (x.reportsTo ? idFlagRefusal('--reports-to', x.reportsTo) : null)
+  if (headWhy) die(`agent "${newId}": ${headWhy}`)
+  if (program && x.employeeId) die(PROGRAM)
+  // T1 / audit B1 (30 Dec 2026): resolved here, not only in `hire`. Every real run
+  // starts with `plan --file`, which went through normalizeAgent and kept
+  // `x.roleDocs || []` — a plan never names them, so 211 of 218 agents hired were
+  // given no expertise at all, run 5's architect and delivery-manager included. One
+  // resolver, both paths; `hire` re-resolves on the merged record and gets the same list.
+  const roleDocs = roleDocsFor({ designation: place.designation, role, id: newId })
   return {
     id: newId,
-    name: x.name || x.id,
+    name: program ? SUPERVISOR_NAME : x.name || newId,
     role,
     model,
     title: x.title || x.role || '',
     reportsTo: x.reportsTo || null,
     // reportsTo is the solid line; assignedBy is the dotted one — who put this
     // agent on this project, which is not always who it reports to.
-    assignedBy: x.assignedBy || null,
+    assignedBy: program ? null : x.assignedBy || null,
     employeeId: x.employeeId || null,     // the company.json employee this row assigns
     department: place.department,
     designation: place.designation,
     floor: place.floor,                   // one department per floor, from the catalogue order
-    roleDocs: x.roleDocs || [],
+    roleDocs,
     skills,
     tools: x.tools || [],
     tasks: x.tasks || [],
@@ -839,6 +1028,7 @@ function normalizeAgent(x) {
     etaAt: x.etaAt || null,
     startedAt: x.startedAt || null,
     lastBeat: x.lastBeat || null,
+    hiredAt: nowIso(),                     // row 38: ages an agent that never speaks
     reports: x.reports || [],
     counts: x.counts || { done: 0, failed: 0 },
   }
@@ -861,7 +1051,14 @@ function reportStats(army) {
     accepted: all.filter(r => r.verdict === 'accepted').length,
     rejected: all.filter(r => SENT_BACK.includes(r.verdict)).length,
     escalated: (army.handoffs || []).filter(h => h.tag === 'ESCALATE').length,
+    ...findingStats(all),
   }
+}
+// Row 5: the findings heads counted while ruling. Left out while nobody counted any.
+function findingStats(reports) {
+  const counted = reports.map(r => r.findings).filter(Boolean)
+  if (!counted.length) return {}
+  return { findings: Object.fromEntries(FINDING_KINDS.map(k => [k, counted.reduce((n, f) => n + (f[k] || 0), 0)])) }
 }
 
 function statsOf(army) {
@@ -878,26 +1075,31 @@ function handoff(army, entry) {
 }
 
 function openEscalation(runId, agentId) {
-  const store = readStore(path.join(RUNS, runId, 'approvals.json'))
+  const store = readStore(path.join(runPath(runId), 'approvals.json'))
   return store.items.find(x => x.kind === 'escalation' && x.agent === agentId && x.state === 'open') || null
 }
 
 cmds['hire'] = (a) => {
   const army = loadArmy(a.run)
+  if (['done', 'stopped'].includes(army.phase)) {   // s-hire
+    die(`hire refused: this run is ${army.phase}, so nobody would start a new person on it. Nothing was changed.\n`
+      + '  Open a new run with `run:new --name "<project>"` and hire them there. If this run should still be going, ask the commander.')
+  }
   const val = (k) => (a[k] && a[k] !== true ? String(a[k]) : undefined)
   // --employee assigns someone from company.json: the record supplies who they are,
   // and this run adds only the project-specific part. A flag that contradicts the
   // record is refused rather than silently forking the person into two people.
+  if (a.employee !== undefined && val('id') === SUPERVISOR_ID) die(PROGRAM)
+  // s-ids: without it, whoever is hired is somebody new and gets a record and an id below.
   let emp = null
-  if (val('employee')) {
-    const company = loadCompany()
-    emp = company.employees.find(e => e.id === val('employee'))
-    if (!emp) die(`no employee "${val('employee')}" in company.json. Add them first: army company --add --id ${val('employee')} --name "..." --department <d>`)
-    for (const k of ['department', 'designation']) {
-      if (val(k) && emp[k] && (findDepartment(val(k))?.id || findDesignation(val(k))?.slug || val(k)) !== emp[k]) {
-        die(`${emp.id} is in ${emp.department}${emp.designation ? ` as ${emp.designation}` : ''}; --${k} ${val(k)} contradicts company.json.`)
-      }
-    }
+  if (a.employee !== undefined) {
+    if (!given(a.employee)) die('--employee needs an employee id. Leave it out to hire somebody new; they get an id by themselves.')
+    emp = knownEmployee(loadCompany(), a.employee)
+    const why = contradiction(emp, {
+      department: val('department') && (findDepartment(val('department'))?.id || val('department')),
+      designation: val('designation') && (findDesignation(val('designation'))?.slug || val('designation')),
+    })
+    if (why) die(why)
   }
   const agent = normalizeAgent({
     id: val('id') || (emp && emp.id), name: val('name') || (emp && emp.name), role: a.role, title: a.title,
@@ -911,33 +1113,25 @@ cmds['hire'] = (a) => {
     tools: a.tools ? String(a.tools).split(',').map(s => s.trim()).filter(Boolean) : [],
   })
   if (!agent.id) die('--id is required')
-  // r5 (qa-r5 P2): a look-alike of rafiul is refused; plain `rafiul` keeps meaning he assigned it.
-  if (agent.assignedBy && isHumanName(agent.assignedBy) && agent.assignedBy !== 'rafiul') {
-    die(`--assigned-by ${JSON.stringify(agent.assignedBy)} is refused: it reads as a person but is not exactly "rafiul". Write rafiul, or the agent id.`)
-  }
-  { const why = agent.assignedBy && idFlagRefusal('--assigned-by', agent.assignedBy, ['rafiul']); if (why) die(why) }   // r5 round 2
-  if (agent.assignedBy && agent.assignedBy !== 'rafiul' && !army.agents.some(x => x.id === agent.assignedBy)) {
-    die(`--assigned-by ${agent.assignedBy} is not an agent in this run (or rafiul)`)
+  // The check before the command reads --id only; the id can also come from --name or --employee.
+  if (agent.id === SUPERVISOR_ID && process.env.ARMY_SUPERVISOR_SELF !== '1') die('hire refused: only the supervisor hires itself, under any flag. Pick another id.')
+  if (agent.assignedBy && !army.agents.some(x => x.id === agent.assignedBy)) {
+    die(`--assigned-by ${agent.assignedBy} is not an agent in this run`)
   }
   agent.roleDocs = roleDocsFor(agent)
+  // s-hire: hire only adds. On an id already here it used to replace the record, which wiped
+  // that agent's reports, task, note and ETA. Every id is checked, so nobody can be re-hired
+  // into a looser role either (the role picks the capability row, qa-gates 7a).
   const existing = army.agents.find(x => x.id === agent.id)
-  // The role picks the agent's row in capabilities.json, so re-hiring yourself as a
-  // looser role was a way round a refused cell (qa-gates 7a).
-  if (existing && existing.role !== agent.role) {
-    die(`${agent.id} is already a ${existing.role} in this run; hire cannot change its role to ${agent.role}. `
-      + 'The role picks its capability row, so that is the control plane. Hire a new agent id instead.')
+  if (existing) {
+    // No exception, the supervisor included: its marker is an environment variable any shell can set.
+    die(`hire refused: ${agent.id} is already on this run, and hiring again would wipe the work on record for them. Nothing was changed.\n`
+      + '  To add another person, hire them under a new id.\n'
+      + `  To change this one: their model with \`model --run ${a.run} --agent ${agent.id} --to <model>\`, what they are doing with \`status\`, their work with \`task\`.\n`
+      + '  Their role never changes. Their head, department and skills can change only through `plan --file`, before any work starts.')
   }
-  if (!existing) {
-    const active = activeAgents()
-    if (active.length >= CEILING) {
-      if (!a['over-ceiling']) {
-        die(`refusing to assign ${agent.id}: ${ceilingLine(active)}\n`
-          + `  Wait for one to finish, or pass --over-ceiling to assign anyway and accept the thrash.${staleNote()}`)
-      }
-      process.stderr.write(`army: warning — assigning ${agent.id} over the ceiling: ${active.length + 1} of ${CEILING}. ${ceilingLine(active)}\n`)
-      appendEvent(a.run, { kind: 'log', agent: agent.id, level: 'warn', msg: `Assigned over the machine ceiling: ${active.length + 1} of ${CEILING}` })
-    }
-  }
+  const twin = emp && army.agents.find(x => x.employeeId === emp.id)
+  if (twin) die(`hire refused: ${emp.id} is already on this run as ${twin.id}. One person has one place on a run. Nothing was changed.`)
   // A reporting cycle makes the wall's recursive angle walk hang the page.
   if (agent.reportsTo) {
     const parentOf = new Map(army.agents.map(x => [x.id, x.reportsTo]))
@@ -947,10 +1141,27 @@ cmds['hire'] = (a) => {
       if (seen.has(up)) die(`--reports-to ${agent.reportsTo} would make a reporting cycle`)
       seen.add(up)
     }
+    if (!army.agents.some(x => x.id === agent.reportsTo)) {
+      die(`--reports-to ${agent.reportsTo} is refused: nobody on this run has that id. Nothing was changed.\n`
+        + `  On the run: ${army.agents.map(x => x.id).join(', ') || 'nobody yet'}. Name one of them, or hire ${agent.reportsTo} first.`)
+    }
   }
-  const i = army.agents.findIndex(x => x.id === agent.id)
-  if (i >= 0) army.agents[i] = { ...army.agents[i], ...agent }
-  else army.agents.push(agent)
+  const active = activeAgents()
+  if (active.length >= CEILING) {
+    if (!a['over-ceiling']) {
+      die(`refusing to assign ${agent.id}: ${ceilingLine(active)}\n`
+        + `  Wait for one to finish, or pass --over-ceiling to assign anyway and accept the thrash.${staleNote()}`)
+    }
+    process.stderr.write(`army: warning — assigning ${agent.id} over the ceiling: ${active.length + 1} of ${CEILING}. ${ceilingLine(active)}\n`)
+    appendEvent(a.run, { kind: 'log', agent: agent.id, level: 'warn', msg: `Assigned over the machine ceiling: ${active.length + 1} of ${CEILING}` })
+  }
+  if (!emp && agent.id !== SUPERVISOR_ID) {
+    withCompany((company) => {
+      agent.employeeId = addEmployee(company, agent.name ? { ...agent, id: null } : { ...agent, id: null, name: agent.id }).id
+      writeJson(COMPANY_FILE, company)
+    })
+  }
+  army.agents.push(agent)
   saveArmy(a.run, army)
   appendEvent(a.run, { kind: 'hire', agent: agent.id, level: 'ok', msg: `${agent.name} joined as ${agent.title || agent.role}` })
   console.log(`${agent.id}: ${agent.department} (floor ${agent.floor})${agent.designation ? `, ${agent.designation}` : ''}${agent.employeeId ? `, employee ${agent.employeeId}` : ''}`)
@@ -976,6 +1187,46 @@ cmds['model'] = (a) => {
   process.stdout.write(`${agent.id}: ${model}${agent.state === 'working' ? ' (takes effect next time this one is spawned)' : ''}\n`)
 }
 
+// s-sup-checkpoint: new work waits until the last task has a checkpoint, so a session that dies
+// leaves something to resume. agent.workingOn is the task `status --state working` last named.
+// Not held up: the first task, the same task, a session that has just taken over with `resume`,
+// and work Rafiul ordered, once for each order.
+function startWork(a, army, agent) {
+  const last = agent.workingOn
+  const task = given(a.task) ? capText(a.task) : last ? last.task : agent.task
+  const doing = (army.tasks || []).filter(t => t.owner === agent.id && t.state === 'doing').map(t => t.id)
+  const ordered = a.order === undefined ? null : looseMessages(a.run).find(m => m.id === a.order)
+  if (a.order !== undefined && !(ordered && ordered.kind === 'order' && isHumanName(ordered.from))) {
+    die('--order needs the id of an order from Rafiul in this run. `state` lists them under messages.')
+  }
+  if (last && !startsNewTask(last, task, doing)) {
+    agent.workingOn = { ...last, task, doing: doing.length ? doing : last.doing }
+    return
+  }
+  const cp = readJsonLoose(path.join(runDir(a.run), 'checkpoints', `${agent.id}.json`), null)
+  const saved = cp && cp.latest && cp.latest.at || ''
+  if (last && saved < last.at && !resumedSince(a.run, agent.id, last.at)) {
+    const used = agent.ordersStarted || []
+    const order = [ordered, ...looseMessages(a.run).filter(m => m.to === agent.id && m.kind === 'order' && isHumanName(m.from) && String(m.at) > saved)]
+      .find(m => m && !used.includes(m.id))
+    if (!order) {
+      die(`status --state working refused, nothing written: this is new work, and no checkpoint was filed since you began the last task, "${String(last.task || '').replace(/\s+/g, ' ').slice(0, 80)}". If your session ended now, nobody could pick that up.\n`
+        + `  checkpoint --run ${a.run} --agent ${agent.id} --done "<what landed, and the command that proved it>" --next "<the very next step>"\n`
+        + '  Then file this status again. Did Rafiul order the new work through somebody else? Add --order <his message id> instead.')
+    }
+    agent.ordersStarted = [...used, order.id]
+  }
+  agent.workingOn = { task, at: nowIso(), doing }
+}
+function resumedSince(runId, agentId, at) {
+  let feed = ''
+  try { feed = fs.readFileSync(path.join(runDir(runId), 'events.ndjson'), 'utf8') } catch { return false }
+  return feed.split('\n').some(l => {
+    if (!l.includes('"resume":')) return false
+    try { const e = JSON.parse(l); return e.resume === agentId && e.at >= at } catch { return false }
+  })
+}
+
 cmds['status'] = (a) => {
   const army = loadArmy(a.run)
   const agent = army.agents.find(x => x.id === (a.agent || a.id))
@@ -990,6 +1241,19 @@ cmds['status'] = (a) => {
   // a thing only the holder can move. r5-live-b7: no hold while reports addressed to the
   // agent await its verdict (a pause or stop is Rafiul's, and is always holdable).
   const nextState = a.state || agent.state
+  // Row 30: an old order from Rafiul comes before new work. Only `working` and `verifying` wait,
+  // a plain heartbeat in them included; every way to answer, ask, hand over or stop stays open.
+  if (nextState === 'working' || nextState === 'verifying') {
+    // An unreadable messages.json stops nobody's work here: inbox, msg and gate already say so.
+    const orders = ordersHolding(looseMessages(a.run), agent.id)
+    if (orders.length) {
+      die(`status --state ${nextState} refused, nothing written: ${orders.length === 1 ? 'an order' : `${orders.length} orders`} from Rafiul to ${agent.id} ${orders.length === 1 ? 'has' : 'have'} no answer yet, and new work waits for that:\n`
+        + orders.map(m => `  ${openLine(m)}\n    ${replyCommand(a.run, agent.id, m)}`).join('\n')
+        + '\n  The answer may be short: what you did, or that you have started and when it will be ready.'
+        + `\n  Do you need him to decide something first? ask --run ${a.run} --agent ${agent.id} --question "..."`
+        + '\n  checkpoint, report, and status blocked, waiting, failed or done are not held up.')
+    }
+  }
   if (HOLD_STATES.has(nextState)) {
     const has = (v) => v !== undefined && v !== true && String(v).trim() !== ''
     const stores = holdStores(a.run, army)
@@ -1025,7 +1289,7 @@ cmds['status'] = (a) => {
       const lifted = holdLifted(inherited, stores)
       if (lifted) refuse(`your hold on ${inherited.on || `expiry ${inherited.until}`} has lifted: ${lifted}. There is nothing left to wait for: pick the work back up with --state working${inherited.kind === 'ask' ? ' (ask:wait prints the answer)' : ''}.`)
     }
-    { const b = holdBroken(h, stores); if (b) refuse(`your hold on ${h.on} has broken: ${b.why}. Nobody is left to lift it. Tell the agent you report to, or hold on a decision you can get (an ask, or a living agent).`) }   // r5-live-b2/b4
+    { const b = holdBroken(h, stores); if (b) refuse(`your hold on ${h.on} has broken: ${b.why}. Nobody is left to lift it. Tell the agent you report to, or hold on a decision you can get (an ask, or a living agent). To look again later instead: --until <minutes>.`) }   // r5-live-b2/b4
     if (!control) {   // r5-live-b7
       const owe = owedVerdicts(stores, agent.id)
       if (owe.length) {
@@ -1036,6 +1300,16 @@ cmds['status'] = (a) => {
     }
     if (fresh) agent.hold = { ...hold, since: nowIso() }
   } else if (a.state) delete agent.hold
+  if (a.state === 'done') {   // row 6
+    const left = unfinishedTasks(army, agent.id)
+    if (left.length) {
+      die(`status --state done refused, nothing written: ${left.length} of your tasks ${left.length === 1 ? 'is' : 'are'} still in doing, so the board would show you finished over unfinished work:\n`
+        + left.map(t => `  ${t.id}  "${String(t.title || '').slice(0, 80)}"`).join('\n')
+        + `\n  Say where each stands, then file this again: task --run ${a.run} --id ${left[0].id} --state review (handed in), done (with --evidence), todo (for later) or blocked.`
+        + `\n  Does Rafiul have to decide something first? ask --run ${a.run} --agent ${agent.id} --question "..."`)
+    }
+  }
+  if (nextState === 'working') startWork(a, army, agent)   // s-sup-checkpoint
   if (a.state) agent.state = a.state
   if (!wasActive && ACTIVE.has(agent.state)) {
     const active = activeAgents().filter(x => !(x.runId === a.run && x.id === agent.id))
@@ -1090,13 +1364,152 @@ function capText(v) {
 
 cmds['log'] = (a) => {
   runDir(a.run)   // r2-qafix-cli2: no --run was a TypeError, and an unknown run got a folder made for it
+  const why = a['not-starting'] !== undefined ? notStarting(a) : null   // S21
   let msg = a.msg || a._[0] || die('--msg "<text>"')
   // r2-qafix-cli (staff-mcp, qa-r2 M5b): one feed line is at most LOG_CAP characters,
   // and a cut line says how much was cut, so it never reads as complete.
   const LOG_CAP = 4096
   msg = String(msg)
   if (msg.length > LOG_CAP) msg = `${msg.slice(0, LOG_CAP)} [TRUNCATED: ${msg.length - LOG_CAP} more characters were sent and not stored]`
-  appendEvent(a.run, { kind: 'log', agent: a.agent || null, level: a.level || 'info', msg })
+  if (why) why(msg)
+  appendEvent(a.run, { kind: 'log', agent: a.agent || null, level: a.level || 'info', msg, ...(why ? { notStarting: a['not-starting'] } : {}) })
+}
+// S21: who asked, wrote, replied or saved a checkpoint has started. Kept once, and only for somebody
+// with nothing on record yet. Not startedAt or lastBeat: those say when they began a task and last
+// filed a status. Call it under the run's lock.
+function firstAct(runId, id) {
+  const army = loadArmy(runId)
+  const ag = army.agents.find(x => x.id === id)
+  if (!ag || !isUnstarted(army, ag)) return
+  ag.firstActAt = nowIso()
+  saveArmy(runId, army)
+}
+// S21: log --not-starting <agentId>. The reason is kept on that agent's own row, where `done` looks
+// for it; the words of the feed are never searched. Checks first, and returns what stores it.
+function notStarting(a) {
+  const no = (why) => die(`log --not-starting refused, nothing written: ${why}`)
+  const army = loadArmy(a.run)
+  const id = a['not-starting']
+  const target = army.agents.find(x => x.id === id)
+  if (!target) no(given(id) ? `nobody on run ${a.run} has the id ${id}.` : 'it needs the id of the agent who will not be started.')
+  if (!given(a.msg)) no('it needs --msg "<why nobody will start them>".')
+  const above = [...new Set([commanderOf(army), ...chainAbove(army, id)])]
+  if (!above.includes(a.agent)) no(`only the commander or an agent above ${id} may say so: --agent ${above.join(' or ')}.`)
+  if (!isUnstarted(army, target)) no(`${id} is not waiting to be started.`)
+  return (reason) => {
+    target.notStarting = { reason, by: a.agent, at: nowIso() }
+    saveArmy(a.run, army)
+  }
+}
+
+// Row 21: a task follows the report about it. Only the agent's own tasks, only from the states
+// named; the caller says which. Returns what moved, for the feed.
+function moveTasks(army, ids, owner, from, to, evidence) {
+  const moved = (army.tasks || []).filter(t => (ids || []).includes(t.id) && t.owner === owner && from.includes(t.state))
+  for (const t of moved) { t.state = to; if (evidence) t.evidence = evidence }
+  return moved
+}
+function logMoved(runId, moved) {
+  for (const t of moved) appendEvent(runId, { kind: 'task', agent: t.owner, level: t.state === 'done' ? 'ok' : 'info', msg: `${t.title}: ${t.state}` })
+}
+
+// Row 14: does this file's committed version hold what is on disk? Each file is asked of its own
+// repository. 'committed', 'uncommitted' (changed, new or ignored), 'missing', or 'no-repo'.
+function git(dir, ...argv) {
+  const env = { ...process.env }
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[k]
+  const r = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', '-C', dir, ...argv], { encoding: 'utf8', timeout: 5000, env, maxBuffer: 64 * 1024 * 1024 })
+  return r.status === 0 ? r.stdout : null
+}
+function fileStanding(root, name) {
+  const full = path.resolve(root, name)
+  const there = fs.existsSync(full)
+  let dir = there && fs.statSync(full).isDirectory() ? full : path.dirname(full)
+  while (!fs.existsSync(dir)) dir = path.dirname(dir)
+  const target = path.relative(dir, full) || '.'
+  const changed = git(dir, 'status', '--porcelain', '--ignored', '--', target)
+  if (changed && changed.trim()) return 'uncommitted'
+  if (!there && !(git(dir, 'log', '-1', '--format=%h', '--', target) || '').trim()) return 'missing'
+  return changed === null ? 'no-repo' : 'committed'
+}
+// What changed on disk since this agent began and is not committed. Others share the tree, so
+// this can only be asked about, not refused.
+function changedSince(root, since) {
+  const top = fs.existsSync(root) && git(root, 'rev-parse', '--show-toplevel')
+  const out = top && git(root, 'status', '--porcelain', '-z', '--no-renames', '--', '.')
+  if (!out) return []
+  const from = Date.parse(since) || 0
+  return out.split('\0').filter(Boolean).map(l => l.slice(3)).filter(f => {
+    try { return fs.statSync(path.join(top.trim(), f)).mtimeMs >= from } catch { return true }
+  })
+}
+
+// What a report has to say about its files (row 14) and the skills its agent was hired with (row 27).
+// Everything missing goes into one refusal, so one more try is enough.
+function reportProof(a, army, agent) {
+  const root = army.projectRoot || ROOT
+  const missing = [], add = [], proof = {}
+  const list = (v) => String(v).split(',').map(x => x.trim()).filter(Boolean)
+  if (a.files !== undefined && !(given(a.files) && list(a.files).length)) die('--files needs the files this report is about, with commas between them.')
+  if (a.uncommitted !== undefined && !given(a.uncommitted)) die('--uncommitted needs the reason these files are not committed: --uncommitted "<why>"')
+  const why = given(a.uncommitted) ? { why: capText(a.uncommitted.trim()) } : army.uncommitted ? { why: army.uncommitted.why, by: army.uncommitted.by } : null
+  if (a.files !== undefined) {
+    const files = list(a.files)
+    const standing = files.map(f => [f, fileStanding(root, f)])
+    const gone = standing.filter(([, s]) => s === 'missing').map(([f]) => f)
+    const loose = standing.filter(([, s]) => s === 'uncommitted').map(([f]) => f)
+    if (gone.length) die(`report refused, nothing written: --files names ${gone.join(', ')}, which ${gone.length === 1 ? 'is' : 'are'} not in ${root}. Give each path from there, or in full.`)
+    proof.files = files
+    if (loose.length && !why) {
+      missing.push(`not committed: ${loose.join(', ')}. Your head checks the committed version, which does not have this work.`)
+      add.push('--uncommitted "<why>"')
+    }
+    if (loose.length && why) proof.uncommitted = { files: loose, ...why }
+  } else if (why) {
+    if (given(a.uncommitted)) proof.uncommitted = { files: [], ...why }
+  } else {
+    const loose = changedSince(root, agent.startedAt)
+    if (loose.length) proof.uncommitted = { files: loose.slice(0, 20), count: loose.length, why: null }
+  }
+  // Said once per agent, not on every report.
+  const skills = agent.skills || []
+  const known = { ...(agent.skillsUsed || {}) }
+  const used = {}
+  if (a.used !== undefined && !parseUsed(a.used).length) die('--used needs --used "<skill>=<the file it made, or how you used it>", with | between skills.')
+  const wrong = {}
+  for (const { skill, text } of parseUsed(a.used)) {
+    const file = text && [root, ROOT, runDir(a.run)].map(d => path.resolve(d, text)).find(f => { try { const s = fs.statSync(f); return s.isFile() && s.size > 0 } catch { return false } })
+    if (file) used[skill] = { file }
+    else if (isReason(text) && !/^\S*[/\\]\S*$/.test(text)) used[skill] = { reason: capText(text) }
+    else wrong[skill] = /^\S+$/.test(text) && /[/\\]|\.\w+$/.test(text) ? `there is no such file with anything in it: ${text}` : `"${text}" is not a file, and too short to say how it was used`
+  }
+  Object.assign(known, used)
+  const owed = process.env.ARMY_SKIP_SKILL_CHECK ? [] : skills.filter(s => !known[s])
+  for (const s of new Set([...owed, ...Object.keys(wrong)])) missing.push(`skill ${s}: ${wrong[s] || 'you were hired with it, and nothing says whether you used it'}.`)
+  const ask = [...new Set([...owed, ...Object.keys(wrong)])]
+  if (ask.length) {
+    const kept = Object.entries(used).map(([s, u]) => `${s}=${u.file || u.reason}`)
+    add.push(`--used "${[...kept, ...ask.map(s => `${s}=<a file it made, or in a few words how it guided you or why you did not use it>`)].join('|')}"`)
+  }
+  if (missing.length) {
+    die(`report refused, nothing written:\n${missing.map(x => `  ${x}`).join('\n')}\n  File the same report again and add: ${add.join(' ')}`
+      + (ask.length ? '\n  --used is asked once, not on every report.' : '')
+      + (add[0].startsWith('--uncommitted') ? `\n  If nobody commits on this run, a head can say so once for everyone: uncommitted --run ${a.run} --by <head> --why "<why>"` : ''))
+  }
+  if (Object.keys(used).length) proof.used = used
+  return { proof, known }
+}
+
+// Row 14: one reason for a whole run on which nobody commits.
+cmds['uncommitted'] = (a) => {
+  const army = loadArmy(a.run)
+  const by = army.agents.find(x => x.id === a.by)
+  if (!by || !['commander', 'manager', 'tech-head'].includes(by.role)) die('--by needs the id of the commander, the manager or a head of this run. For one report, anybody uses report --uncommitted "<why>".')
+  if (!a.off && !given(a.why)) die('--why "<why nobody commits on this run>" is required, or --off to end it')
+  if (a.off) delete army.uncommitted
+  else army.uncommitted = { why: capText(a.why.trim()), by: by.id, at: nowIso() }
+  saveArmy(a.run, army)
+  appendEvent(a.run, { kind: 'log', agent: by.id, level: 'warn', msg: a.off ? 'Reports have to say again when their files are not committed.' : `Nobody commits on this run, so reports are taken with files that are not committed: ${army.uncommitted.why}` })
 }
 
 cmds['report'] = (a) => {
@@ -1137,14 +1550,22 @@ cmds['report'] = (a) => {
   const sameHead = from.reports.filter(r => (r.to || null) === reportTo)
   const prev = sameHead[sameHead.length - 1]
   // ---- end r2-verdict-target
-  const open = !!prev && prev.verdict !== 'accepted'
-  const unruled = !!prev && (!prev.verdict || prev.verdict === 'submitted')
-  const round = open ? (prev.round || 0) : 0
-  const resubmit = (!!prev && SENT_BACK.includes(prev.verdict)) || round > 0
+  const unruled = (r) => !r.verdict || r.verdict === 'submitted'
   const evidence = a.evidence && a.evidence !== true ? capText(a.evidence) : ''   // r2-qafix-cli2: M5b cap
   // r5-guard-verdict: --task t1[,t2] names the tasks this report covers.
   const tasks = a.task === undefined ? null : String(a.task === true ? '' : a.task).split(',').map(x => x.trim()).filter(Boolean)
   if (tasks) for (const t of tasks.length ? tasks : ['']) optTask(army, { task: t })
+  const { proof, known } = reportProof(a, army, from)   // rows 14 and 27
+  // Row 42: a line of work is a task, not everything one agent sends one head. The round is how
+  // often the named work came back. Without --task the report goes on from the latest one, as it
+  // always did, and may be about any task of this agent that no head has accepted by name.
+  const prevOpen = !!prev && prev.verdict !== 'accepted'
+  const about = tasks ? null : [...new Set([
+    ...(army.tasks || []).filter(t => t.owner === from.id && !from.reports.some(r => r.verdict === 'accepted' && [...(r.tasks || []), ...(r.ruledTasks || [])].includes(t.id))).map(t => t.id),
+    ...(prevOpen && reportScope(prev) || []),
+  ])]
+  const roundOf = (list) => Math.max(0, ...list.map(t => sendBacks(sameHead, t)))
+  const round = tasks ? roundOf(tasks) : Math.max(prevOpen ? prev.round || 0 : 0, roundOf(about))
   const entry = {
     id: `rep-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,   // r2-verdict-target
     at: nowIso(),
@@ -1154,18 +1575,36 @@ cmds['report'] = (a) => {
     claimEvidence: evidence,                   // the staff claim, kept apart from the verdict's evidence
     verdict: 'submitted',                      // submitted|accepted|changes-requested|rejected
     round,                                     // send-backs so far on this piece of work
-    ...(tasks ? { tasks } : {}),               // r5-guard-verdict: the tasks it covers
+    ...(tasks ? { tasks } : { about }),        // r5-guard-verdict: the tasks it covers; row 42: or may be about
+    ...proof,                                  // rows 14 and 27: files, uncommitted, used
   }
-  if (unruled) {
-    prev.verdict = 'superseded'
-    prev.supersededAt = entry.at
-    prev.supersededBy = entry.id   // r2-verdict-target
-    entry.supersedes = prev.at
+  // Row 42: a named report replaces an open one only when it covers all the tasks that one names. One that
+  // also covers other tasks stays with the head for those; one about other work is not touched.
+  for (const old of sameHead.filter(unruled)) {
+    if (tasks ? !sameWork(old, entry) : old !== prev) continue
+    const rest = tasks ? (old.tasks || []).filter(t => !tasks.includes(t)) : []
+    if (rest.length) {
+      old.moved = [...(old.moved || []), { tasks: old.tasks.filter(t => tasks.includes(t)), to: entry.id }]
+      old.tasks = rest
+      old.round = roundOf(rest)
+      continue
+    }
+    old.verdict = 'superseded'
+    old.supersededAt = entry.at
+    old.supersededBy = entry.id   // r2-verdict-target
+    entry.supersedes = old.at
+    if (!tasks !== !old.tasks) {
+      process.stderr.write(`note: this replaced your open report ${old.id || old.at}${old.tasks ? ` on ${old.tasks.join(', ')}, because this one names no task` : ', which names no task'}. `
+        + `If the two are about different work, file that one again with --task ${old.tasks ? old.tasks.join(',') : '<its task>'}.\n`)
+    }
   }
+  // Rows 6 and 21: work that is handed in is at review, also when nobody moves the task by hand.
+  const moved = moveTasks(army, tasks, from.id, ['todo', 'doing'], 'review')
   from.reports.push(entry)
+  if (proof.used) from.skillsUsed = known
   from.lastBeat = nowIso()
   handoff(army, {
-    tag: resubmit ? 'RESUBMIT' : 'READY_FOR_REVIEW', from: from.id, to: entry.to,
+    tag: round > 0 ? 'RESUBMIT' : 'READY_FOR_REVIEW', from: from.id, to: entry.to,
     round: entry.round, summary: entry.summary, evidence,
     ...(entry.supersedes ? { supersedes: entry.supersedes } : {}),
   })
@@ -1176,11 +1615,41 @@ cmds['report'] = (a) => {
     level: entry.verdict === 'rejected' ? 'warn' : 'ok',
     msg: `${from.name} -> ${entry.to || 'commander'}: ${entry.summary}`,
   })
+  logMoved(a.run, moved)
   // round 1 (th-sys): a report to a head other than the agent's own is flagged in the feed.
   if (entry.to && from.reportsTo && entry.to !== from.reportsTo) {
     appendEvent(a.run, { kind: 'report', agent: from.id, to: entry.to, level: 'warn', msg: `${from.id} reported to ${entry.to}, not its own head ${from.reportsTo}` })
   }
+  if (proof.uncommitted && proof.uncommitted.why === null) {
+    const n = proof.uncommitted.count
+    process.stderr.write(`note: this report names no files, and ${n} file${n === 1 ? '' : 's'} changed since you started ${n === 1 ? 'is' : 'are'} not committed (${proof.uncommitted.files.slice(0, 3).join(', ')}${n > 3 ? ', ...' : ''}). That is on the report. If they are yours, name them: --files a,b --uncommitted "<why>"\n`)
+  }
   process.stdout.write(`${entry.id}\n`)   // r2-verdict-target: the id `verdict --report` takes
+}
+
+// Who may rule, shared by `verdict`, `prompt:rule` and `answer`.
+// Everyone above this agent, nearest first. A cycle ends the walk.
+function chainAbove(army, id) {
+  const parentOf = new Map((army.agents || []).map(x => [x.id, x.reportsTo]))
+  const above = []
+  for (let up = parentOf.get(id); up && !above.includes(up); up = parentOf.get(up)) above.push(up)
+  return above
+}
+// `thing` is what is ruled on: a report or a prompt.
+function judgeRefusal(army, by, targetId, thing) {
+  const why = idFlagRefusal('--by', by)   // r5 round 2: ASCII ids only
+  if (why) return why
+  if (!army.agents.some(x => x.id === by)) return `--by ${by} is not an agent in this run`
+  // r5 (qa-r5 P1): never a verdict in Rafiul's name, even if an agent with that id is on file.
+  if (isHumanName(by)) return `--by ${JSON.stringify(by)} is refused: it names a person, and nothing on the CLI ever rules as Rafiul.`
+  if (by === targetId) return `${targetId} cannot rule on their own ${thing}`
+  return null
+}
+function qaAcceptRefusal(army, by, verdict) {
+  const judge = army.agents.find(x => x.id === by)
+  if (verdict !== 'accepted' || !judge || judge.role !== 'qa') return null
+  return `${by} is a qa agent, and a qa agent never accepts: it attacks the work, and a head signs it off. `
+    + 'It may still send work back.'
 }
 
 cmds['verdict'] = (a) => {
@@ -1210,7 +1679,12 @@ cmds['verdict'] = (a) => {
         + openReps.map(r => `  ${repName(r)}  to ${r.to || '-'}  "${String(r.summary || '').slice(0, 80)}"`).join('\n')
         + `\n  Name the one you rule on: --report <reportId>.`)
     }
-    last = openReps.length ? openReps[openReps.length - 1] : target.reports[target.reports.length - 1]
+    if (openReps.length > 1) {   // row 42
+      die(`${a.agent} has ${openReps.length} open reports on different work, so a verdict without --report is ambiguous. Nothing was written:\n`
+        + openReps.map(r => `  ${repName(r)}  ${r.tasks ? r.tasks.join(', ') : 'no task named'}  "${String(r.summary || '').slice(0, 80)}"`).join('\n')
+        + `\n  Name the one you rule on: --report <reportId>.`)
+    }
+    last = openReps.length ? openReps[0] : target.reports[target.reports.length - 1]
   }
   if (!last) die(`${a.agent} has no report to rule on`)
   // ---- end r2-verdict-target
@@ -1226,6 +1700,19 @@ cmds['verdict'] = (a) => {
     die(SENT_BACK.includes(last.verdict)
       ? `${a.agent}'s last report was already sent back (round ${last.round || 0}). Rule again after they resubmit.`
       : `${a.agent}'s last report was already ${last.verdict}. Rule on their next report.`)
+  }
+  // Row 5: a rejection inside the prose of an acceptance reaches no counter.
+  const counted = a.findings === undefined ? {} : parseFindings(a.findings)
+  if (counted.error) die(counted.error)
+  if (verdict === 'accepted' && !counted.none) {
+    const said = [[countedFindings(given(a.evidence) ? a.evidence : ''), 'your evidence'], [countedFindings(last.summary), 'the report']]
+    const open = said.flatMap(([c, where]) => ['downgraded', 'rejected'].filter(k => c[k] && !(counted.findings || {})[k]).map(k => ({ k, where, ...c[k] })))
+    if (open.length) {
+      const n = (k) => Math.max(0, ...open.filter(o => o.k === k).map(o => o.n), (counted.findings || {})[k] || 0)
+      die(`accepting ${target.id}'s work is refused, nothing written: ${open.map(o => `${o.where} says "${o.text}"`).join(', and ')}, and no counter would show it.\n`
+        + `  Add the count: --findings confirmed=<n>${n('downgraded') ? `,downgraded=${n('downgraded')}` : ''}${n('rejected') ? `,rejected=${n('rejected')}` : ''}\n`
+        + '  If those numbers are not findings, or are counted on another report already: --findings none')
+    }
   }
   // The whole point of a technical head is that they rerun the check themselves,
   // so an acceptance has to carry what they ran, and nobody may sign their own.
@@ -1262,11 +1749,7 @@ cmds['verdict'] = (a) => {
     if (!a.reason || a.reason === true) die('--reason "<exactly what failed>" is required to send a report back')
   }
   if (a.by && a.by !== true) {
-    { const why = idFlagRefusal('--by', a.by); if (why) die(why) }   // r5 round 2: ASCII ids only
-    if (!army.agents.some(x => x.id === a.by)) die(`--by ${a.by} is not an agent in this run`)
-    // r5 (qa-r5 P1): never a verdict in Rafiul's name, even if an agent with that id is on file.
-    if (isHumanName(a.by)) die(`--by ${JSON.stringify(a.by)} is refused: it names a person, and nothing on the CLI ever rules as Rafiul.`)
-    if (a.by === a.agent) die(`${a.agent} cannot rule on their own report`)
+    { const why = judgeRefusal(army, a.by, a.agent, 'report'); if (why) die(why) }
     // --by is self-reported, so bind it to the chain: only the agent this one
     // reports to rules on its work (for a head, that is its manager). Anyone else
     // ruling is how qa-gates got "accepted" on record from a sibling or from QA.
@@ -1285,17 +1768,32 @@ cmds['verdict'] = (a) => {
       die(`only ${head || '(no head recorded)'} rules on ${target.id}'s report: it is the agent ${target.id} reports to. `
         + `--by ${a.by} is not.`)
     }
-    const judge = army.agents.find(x => x.id === a.by)
-    if (verdict === 'accepted' && judge && judge.role === 'qa') {
-      die(`${a.by} is a qa agent, and a qa agent never accepts: it attacks the work, and a head signs it off. `
-        + 'It may still send work back.')
+    { const why = qaAcceptRefusal(army, a.by, verdict); if (why) die(why) }
+    // Row 35: no accept while the ruling head has an unread instruction from above, with a task
+    // on it or not: it may be about this very work. A send-back is never held.
+    if (verdict === 'accepted') {
+      const above = chainAbove(army, a.by)
+      const waiting = inboxView(readStore(msgFile(a.run)).items, a.by).filter(m => above.includes(m.from) || isHumanName(m.from))
+      if (waiting.length) {
+        die(`accepting ${target.id}'s work is refused, nothing written: ${waiting.length} message${waiting.length === 1 ? '' : 's'} to you from above ${waiting.length === 1 ? 'has' : 'have'} no answer yet, and may change this ruling:\n`
+          + waiting.map(m => `  ${openLine(m)}, from ${m.from}\n    ${replyCommand(a.run, a.by, m)}`).join('\n')
+          + '\n  Read and answer, then rule again. A send-back is not held up.')
+      }
     }
   }
   last.verdict = verdict
+  last.verdictAt = nowIso()   // audit C1: when it was ruled. Reports ruled before 30 Dec 2026 have none; never back-fill it
   last.verifiedBy = a.by && a.by !== true ? a.by : null
   last.evidence = a.evidence && a.evidence !== true ? capText(a.evidence) : ''   // r2-qafix-cli2: M5b cap
   last.reason = a.reason && a.reason !== true ? capText(a.reason) : ''   // r2-qafix-cli2: M5b cap
+  if (counted.findings) last.findings = counted.findings   // row 5
+  if (counted.none) last.findingsNone = true
   if (last.round === undefined) last.round = 0
+  if (vt.length) last.ruledTasks = vt   // row 42: an acceptance ends the count of the tasks it names
+  const ruledOn = [...new Set([...(last.tasks || []), ...vt])]
+  const movedTasks = verdict === 'accepted'
+    ? moveTasks(army, ruledOn, target.id, ['review'], 'done', last.evidence)
+    : moveTasks(army, ruledOn, target.id, ['review', 'done'], 'doing')
   if (verdict === 'accepted') {
     handoff(army, { tag: 'APPROVED', from: last.verifiedBy, to: target.id, round: last.round, evidence: last.evidence, report: last.id || null })   // r2-verdict-target: report id
   } else {
@@ -1309,11 +1807,11 @@ cmds['verdict'] = (a) => {
   // cannot answer, and no agent can answer from the CLI.
   let escalation = null
   if (sendBack && last.round >= ESCALATE_AT) {
-    const file = path.join(RUNS, a.run, 'approvals.json')
+    const file = path.join(runPath(a.run), 'approvals.json')
     const store = readStore(file)
-    const lastAccept = target.reports.map(r => r.verdict).lastIndexOf('accepted')
-    const reasons = target.reports.slice(lastAccept + 1)
-      .filter(r => SENT_BACK.includes(r.verdict))
+    const reasons = target.reports
+      .filter(r => SENT_BACK.includes(r.verdict) && (r.to || null) === (last.to || null) && sameWork(r, last))
+      .slice(-last.round)
       .map(r => `round ${r.round}: ${r.reason}`)
     escalation = {
       id: `ask-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1350,6 +1848,14 @@ cmds['verdict'] = (a) => {
     kind: 'verdict', agent: target.id, level: last.verdict === 'accepted' ? 'ok' : 'fail',
     msg: `${a.by || 'verifier'} ${last.verdict} ${target.name}'s work${last.reason ? `: ${last.reason}` : ''}`,
   })
+  logMoved(a.run, movedTasks)
+  if (verdict === 'accepted') {
+    const left = (army.tasks || []).filter(t => t.owner === target.id && (ruledOn.length ? ruledOn.includes(t.id) && t.state !== 'done' : t.state === 'review'))
+    if (left.length) {
+      process.stderr.write(`note: accepted, but ${left.map(t => `${t.id} is still in ${t.state}`).join(', ')}${ruledOn.length ? '' : ', because the report names no task'}. `
+        + `If that work is finished: task --run ${a.run} --id ${left[0].id} --state done --evidence "<what you ran>"\n`)
+    }
+  }
 }
 
 cmds['ask'] = (a) => {
@@ -1404,6 +1910,8 @@ cmds['ask'] = (a) => {
     answeredBy: null,
     answeredAt: null,
     ...(task ? { task } : {}),   // r5-guard-verdict
+    // The words he is asked to approve, so an answer cannot be used for a later edit of them.
+    ...(namesLessons(`${question}\n${detail}`) ? { lessonsSha256: lessonsSha() } : {}),
   }
   // Autopilot answers only safe questions. Risky ones always wait for a human.
   if (control.autopilot && ruling.cell === 'allowed') {
@@ -1414,6 +1922,7 @@ cmds['ask'] = (a) => {
   }
   store.items.push(item)
   writeJson(file, store)
+  firstAct(a.run, item.agent)
   appendEvent(a.run, {
     kind: 'ask', agent: item.agent, level: risky ? 'warn' : 'info',
     msg: `${risky ? 'APPROVAL (risky)' : 'Question'}: ${item.question}${item.answeredBy === 'autopilot' ? ' — autopilot answered' : ''}`,
@@ -1511,6 +2020,7 @@ cmds['checkpoint'] = (a) => {
   prev.latest = entry
   prev.history = [...(prev.history || []), entry].slice(-20)
   writeJson(file, prev)
+  withLock(a.run, () => firstAct(a.run, agent))
   appendEvent(a.run, {
     kind: 'checkpoint', agent, level: entry.stuck ? 'warn' : 'info',
     msg: entry.stuck ? `checkpoint — stuck: ${entry.stuck.slice(0, 90)}` : `checkpoint — next: ${entry.next.slice(0, 90)}`,
@@ -1546,6 +2056,19 @@ cmds['resume'] = (a) => {
       + `${ag.employeeId ? `, employee ${ag.employeeId}` : ''}${ag.assignedBy ? `, assigned by ${ag.assignedBy}` : ''}.`)
   }
   out.push('')
+  // s-sup-questions, s-sup-orders: first, so the successor answers before it starts.
+  const waiting = inboxView(looseMessages(a.run), agentId)
+  if (waiting.length) {
+    out.push('## Answer these first')
+    out.push('')
+    out.push('Somebody is waiting for each of these. Answer them before any other work, Rafiul\'s first.')
+    out.push('')
+    for (const m of [...waiting.filter(x => isHumanName(x.from)), ...waiting.filter(x => !isHumanName(x.from))]) {
+      out.push(`- **${m.kind === 'order' ? 'Order' : 'Question'} from ${isHumanName(m.from) ? 'Rafiul' : m.from}**, open ${fmtAge(m.ageMinutes)}: ${String(m.question || '').replace(/\s+/g, ' ')}`)
+      out.push(`  \`node ${path.join(ROOT, 'bin', 'army.mjs')} ${replyCommand(a.run, agentId, m)}\``)
+    }
+    out.push('')
+  }
   if (roleMd) {
     out.push(`## Your role — ${path.relative(ROOT, roleMdFile)}`)
     out.push('')
@@ -1566,6 +2089,14 @@ cmds['resume'] = (a) => {
     out.push('## What Rafiul has taught this role — standing orders')
     out.push('')
     out.push([desTraining, training, roleTraining].filter(Boolean).join('\n\n'))
+    out.push('')
+  }
+  const lessons = ag.designation ? readLessons(ag.designation) : ''
+  if (lessons) {
+    out.push(`## ${LESSONS_HEADING}`)
+    out.push('')
+    // The file's own title is the heading above; its entries go one level under it.
+    out.push(lessons.replace(/^# .*\n+/, '').replace(/^## /gm, '### ').trim())
     out.push('')
   }
   out.push('## Where the last session got to')
@@ -1596,6 +2127,11 @@ cmds['resume'] = (a) => {
   out.push('- Deploys, pushes, paid APIs, messages to anyone, and anything destructive wait for Rafiul.')
   out.push('- File a checkpoint at every task boundary, so the next session is not stranded.')
   console.log(out.join('\n'))
+  // s-sup-checkpoint: the first task of the new session needs no checkpoint of work it did not do.
+  // The event names no agent, so it cannot read as a sign of life.
+  if (!['done', 'stopped'].includes(army.phase)) {
+    appendEvent(a.run, { kind: 'log', agent: null, level: 'info', resume: agentId, msg: `The handover for ${ag.name} was printed, for a fresh session to take over.` })
+  }
 }
 
 // --------------------------------------------------------------- training
@@ -1666,6 +2202,68 @@ cmds['train'] = (a) => {
   console.log(`every ${role} hired from now on is given it.`)
 }
 
+// --------------------------------------------------------------- lessons
+// What went wrong here, given to the role it belongs to. The words are the system's, so they
+// stay out of TRAINING.md, which holds only what Rafiul said. Each one comes from a numbered
+// row of docs/LESSONS-PROPOSED.md and needs his answer on record.
+const LESSONS_HEADING = "What this system's own mistakes taught this role"
+const lessonsFile = (designation) => path.join(ROLES_DIR, roleSlug(designation), 'LESSONS.md')
+function readLessons(designation) {
+  const file = lessonsFile(designation)
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+}
+
+function lessonsSha() {
+  const source = path.join(ROOT, LESSONS_PROPOSED)
+  return fs.existsSync(source) ? sha256(fs.readFileSync(source)) : null
+}
+
+cmds['lesson'] = (a) => {
+  const usage = 'army lesson <number>... --run <runId> --approval <askId>'
+  if (!a._.length) die(`name the lesson by its number in ${LESSONS_PROPOSED}: ${usage}`)
+  const dir = runDir(a.run)
+  if (!given(a.approval)) die(`--approval <askId> is required, the ask in which Rafiul approved the lesson: ${usage}`)
+  const item = readStore(path.join(dir, 'approvals.json')).items.find(x => x.id === a.approval) || die(`no such ask: ${a.approval}`)
+  const source = path.join(ROOT, LESSONS_PROPOSED)
+  if (!fs.existsSync(source)) die(`there is no ${LESSONS_PROPOSED}, so there is no lesson to write`)
+  const text = fs.readFileSync(source)
+  const proposed = proposedLessons(text)
+  const askAgain = `Nothing was written. To ask him: ${lessonAsk(a.run, [...new Set(a._)])}`
+  // Every number is checked before anything is written.
+  const picked = [...new Set(a._)].map(want => {
+    const rows = proposed.filter(l => String(l.n) === want)
+    if (!rows.length) die(`there is no lesson ${want} in ${LESSONS_PROPOSED}. Nothing was written.`)
+    if (rows.length > 1) die(`lesson ${want} is in ${LESSONS_PROPOSED} more than once. Nothing was written.`)
+    const why = lessonApprovalRefusal(item, rows[0].n)
+    if (why) die(`${why}. ${askAgain}`)
+    const des = findDesignation(rows[0].role)
+    if (!des || des.human) die(`lesson ${want} is for "${rows[0].role}", which is not a designation an agent can have. Nothing was written.`)
+    return { ...rows[0], role: des.slug }
+  })
+  const written = (l) => new RegExp(`^## Lesson ${l.n}$`, 'm').test(readLessons(l.role))
+  if (picked.some(l => !written(l)) && lessonsEdited(item, sha256(text), fs.statSync(source).mtimeMs)) {
+    die(`${LESSONS_PROPOSED} changed after he was asked in ${item.id}, so his answer may be about other words. ${askAgain}`)
+  }
+  lockDir(ROOT, 'the lessons', () => {
+    for (const l of picked) {
+      const file = lessonsFile(l.role)
+      const rel = path.relative(ROOT, file)
+      const body = readLessons(l.role) || `# ${LESSONS_HEADING}\n\n`
+        + `Each lesson comes from a mistake in docs/MISTAKES.md. The words are the system's own, not\n`
+        + `Rafiul's; he approved giving them to this role. What he said himself is in TRAINING.md.\n`
+        + `Written by \`army lesson\` and nothing else.\n`
+      if (written(l)) { console.log(`lesson ${l.n} is already in ${rel}`); continue }
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      const tmp = `${file}.${process.pid}.tmp`
+      fs.writeFileSync(tmp, `${body}\n## Lesson ${l.n}\n\n${l.text}\n\n`
+        + `From ${/\D/.test(l.rows) ? 'rows' : 'row'} ${l.rows} of docs/MISTAKES.md, approved by Rafiul on ${item.answeredAt.slice(0, 10)} (${item.id}).\n`)
+      stillLocked(file, true, tmp)
+      fs.renameSync(tmp, file)
+      console.log(`lesson ${l.n} -> ${rel}`)
+    }
+  })
+}
+
 cmds['answer'] = (a) => {
   const dir = runDir(a.run)
   const file = path.join(dir, 'approvals.json')
@@ -1698,9 +2296,7 @@ cmds['answer'] = (a) => {
   // --by is self-reported, so the own-ask check alone is bypassed by naming a
   // sibling (QA 2e). The answer has to come from the asker's chain of command,
   // above it.
-  const parentOf = new Map((army.agents || []).map(x => [x.id, x.reportsTo]))
-  const above = []
-  for (let up = parentOf.get(item.agent); up && !above.includes(up); up = parentOf.get(up)) above.push(up)
+  const above = chainAbove(army, item.agent)
   if (!above.includes(a.by)) {
     refuse(`--by ${a.by} is not in the reporting chain above ${item.agent} (${above.join(' -> ') || 'nobody above it'}).`)
   }
@@ -1721,6 +2317,11 @@ cmds['answer'] = (a) => {
 // --- Rafiul -> a named agent. The dashboard writes these; the agent answers them.
 
 function msgFile(runId) { return path.join(runDir(runId), 'messages.json') }
+// For reading only, where a damaged file must not stop the command.
+function looseMessages(runId) {
+  const items = (readJsonLoose(msgFile(runId), null) || {}).items
+  return Array.isArray(items) ? items : []
+}
 
 cmds['msg'] = (a) => {
   const store = readStore(msgFile(a.run))
@@ -1749,12 +2350,13 @@ cmds['msg'] = (a) => {
   if (!army.agents.some(x => x.id === to)) die(`--to ${to} is not an agent in this run`)
   // r5-guard-verdict: --task ties this instruction to a task, so a verdict on it waits.
   const task = optTask(army, a)
-  // r5-guard-answers: a message back to someone who is waiting on this sender is
-  // probably an answer. Say how to close it; do not refuse (a new question is legitimate).
+  // Row 32: a message back to someone who is waiting on this sender is probably an answer, and
+  // sent as a new message it leaves the question open. A separate one says so with --new.
   const pending = store.items.filter(x => isOpen(x) && x.from === to && x.to === from)
-  if (pending.length) {
-    process.stderr.write(`army: ${to} has ${pending.length} open message${pending.length === 1 ? '' : 's'} to ${from}. If this answers one, close it instead: `
-      + pending.map(x => `msg --run ${a.run} --from ${from} --answers ${x.id} --answer "..."`).join(' ; ') + '\n')
+  if (pending.length && a.new === undefined) {
+    die(`msg refused, nothing written: ${to} is waiting for your answer to ${pending.length === 1 ? 'this' : 'these'}:\n`
+      + pending.map(x => `  ${openLine(x)}\n    msg --run ${a.run} --from ${from} --answers ${x.id} --answer "..."`).join('\n')
+      + '\n  If your message answers one, send it with that command. If it is about something else, send it again with --new.')
   }
   const item = {
     id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1770,6 +2372,7 @@ cmds['msg'] = (a) => {
   }
   store.items.push(item)
   writeJson(msgFile(a.run), store)
+  firstAct(a.run, from)
   appendEvent(a.run, {
     kind: 'msg', agent: to, level: item.kind === 'order' ? 'warn' : 'info',
     msg: `${from} ${item.kind === 'order' ? 'ordered' : 'asked'} ${to}: ${item.question}`,
@@ -1821,6 +2424,7 @@ function closeMessage(runId, store, item, who, answer) {
   item.repliedBy = who
   item.state = 'answered'
   writeJson(msgFile(runId), store)
+  firstAct(runId, who)
   appendEvent(runId, {
     kind: 'reply', agent: item.to, level: 'ok',
     msg: who === item.to ? `${item.to} answered: ${item.answer}` : `${who} answered for ${item.to} (finished): ${item.answer}`,
@@ -1892,9 +2496,9 @@ cmds['stale'] = (a) => {
   const win = a.minutes !== undefined && a.minutes !== true && Number(a.minutes) > 0 ? Number(a.minutes) : staleMinutes()
   const cli = fileURLToPath(import.meta.url)
   const rows = []
-  for (const { runId, army } of allRuns()) {
+  for (const { runId, dir, army } of allRuns()) {
     if (['done', 'stopped'].includes(army.phase)) continue
-    const hb = readJsonLoose(path.join(RUNS, runId, 'heartbeat.json'), {})
+    const hb = readJsonLoose(path.join(dir, 'heartbeat.json'), {})
     const age = runBeatAge(army, hb && hb.at)
     if (age === null || age < win) continue
     const marked = army.agents.filter(x => x && ACTIVE.has(x.state)).length
@@ -1928,13 +2532,16 @@ cmds['matrix'] = (a) => {
   process.stdout.write(`${JSON.stringify(out, null, 2)}\n`)
 }
 
+// The one word `gate` prints. S11: also in `thread:brief`.
+function gateWord(runId) {
+  const control = readControl(path.join(runDir(runId), 'control.json'), {})
+  return control.stopRequested ? 'STOP' : control.paused ? 'PAUSED' : control.autopilot ? 'AUTOPILOT' : 'MANUAL'
+}
+
 cmds['gate'] = (a) => {
   // Print GO or WAIT so a skill can branch on autopilot + pause state in one call.
-  const dir = runDir(a.run)
-  const control = readControl(path.join(dir, 'control.json'), {})
   // r5-guard-hold: the word stays alone on stdout; lifted holds go to stderr.
-  const word = control.stopRequested ? 'STOP' : control.paused ? 'PAUSED' : control.autopilot ? 'AUTOPILOT' : 'MANUAL'
-  process.stdout.write(`${word}\n`)
+  process.stdout.write(`${gateWord(a.run)}\n`)
   printLiftedHolds(a.run, a.agent && a.agent !== true ? String(a.agent) : null)
 }
 
@@ -2011,6 +2618,15 @@ function optTask(army, a) {
   return id
 }
 
+// M10 (staff-mcp): every figure carries a source; unmeasured is { value: null, source: 'unknown' }.
+// r2-qafix-cli (qa-r2 C8a/C8b): a bad costs.json marks the cost block unreadable; the rest of state still prints.
+// S11: `thread:brief` prints this same block.
+function costBlock(runId, army) {
+  const ids = army && Array.isArray(army.agents) ? army.agents.map(x => x.id) : []
+  const got = readCosts(path.join(runDir(runId), 'costs.json'))
+  return got.error ? unreadableSummary(ids, got.error) : costSummary(ids, got.items)
+}
+
 cmds['state'] = (a) => {
   const dir = runDir(a.run)
   const army = readJson(path.join(dir, 'army.json'), null)
@@ -2020,13 +2636,7 @@ cmds['state'] = (a) => {
     control: readJson(path.join(dir, 'control.json'), null),
     approvals: readJson(path.join(dir, 'approvals.json'), { items: [] }),
     messages: readJson(path.join(dir, 'messages.json'), { items: [] }),
-    // M10 (staff-mcp): every figure carries a source; unmeasured is { value: null, source: 'unknown' }.
-    // r2-qafix-cli (qa-r2 C8a/C8b): a bad costs.json marks the cost block unreadable; the rest of state still prints.
-    cost: (() => {
-      const ids = army && Array.isArray(army.agents) ? army.agents.map(x => x.id) : []
-      const got = readCosts(path.join(dir, 'costs.json'))
-      return got.error ? unreadableSummary(ids, got.error) : costSummary(ids, got.items)
-    })(),
+    cost: costBlock(a.run, army),
   }, null, 2)}\n`)
 }
 
@@ -2099,7 +2709,7 @@ cmds['done'] = (a) => {
     if (!reason) die('--leave-open needs a reason: --leave-open "<why these stay open>". It is recorded on the run with the ids it leaves open.')
     if (owed.length) leftOpen = { reason, ids: open.map(x => x.id), owed: owed.map(o => ({ kind: o.kind, id: o.id, owedBy: o.owedBy, liveness: o.liveness })) }
   } else if (owed.length) {
-    die(owedRefusal('done', owed))
+    die(owedRefusal('done', owed, a.run, army))
   }
   army.phase = 'done'
   army.closing = { msg, at: nowIso(), ...(leftOpen ? { leftOpen } : {}), ...(awaitingRafiul.length ? { awaitingRafiul } : {}) }
@@ -2110,7 +2720,7 @@ cmds['done'] = (a) => {
 }
 // r5-live-b6: the refusal for `done` and `phase done` when anything is still owed.
 // Rafiul's open items keep the r5-guard-done wording, first; the rest follow.
-function owedRefusal(what, owed) {
+function owedRefusal(what, owed, runId, army) {
   const orders = owed.filter(o => o.kind === 'order')
   const rest = owed.filter(o => o.kind !== 'order')
   const n = rest.length
@@ -2119,7 +2729,7 @@ function owedRefusal(what, owed) {
     : `${what} refused, nothing written: the run still owes work.\n  Answer, rule on or finish each, or close anyway with\n  \`done --run <run> --msg "..." --leave-open "<why they stay open>"\`, which records the reason and these ids.`
   if (!n) return head
   return `${head}\n  ${n} other obligation${n === 1 ? ' is' : 's are'} still open (\`obligations --run <run>\` lists them):\n`
-    + rest.map(o => `    ${obligationLine(o)}`).join('\n')
+    + [...rest.map(o => `    ${obligationLine(o)}`), startWays(CLI, runId, army, rest)].filter(Boolean).join('\n')
 }
 
 // r5-live-b6 (staff-guards): the obligations view. One list: every report awaiting a
@@ -2142,6 +2752,8 @@ cmds['obligations'] = (a) => {
   process.stdout.write(`${list.length} thing${list.length === 1 ? ' is' : 's are'} owed${agent ? ` by ${agent}` : ''} in run ${a.run}`
     + `${notAlive ? `, ${notAlive} by an agent that is not alive (no heartbeat for ${staleMinutes()} minutes or more)` : ''}:\n`)
   for (const o of list) process.stdout.write(`  ${obligationLine(o)}\n`)
+  const ways = startWays(CLI, a.run, army, list)
+  if (ways) process.stdout.write(`${ways}\n`)
 }
 // r5-guard-done: the refusal text for `done` and `phase done`. Names every open id and its age.
 function openRefusal(what, open) {
@@ -2152,24 +2764,248 @@ function openRefusal(what, open) {
     + '\n  `done --run <run> --msg "..." --leave-open "<why they stay open>"`, which records the reason and these ids.'
 }
 
+// ---- a-cycle (audit Wave 3, C1 and C2): how often work came back, and how long the rework
+// took. `army help` defines every number. A time that was not recorded is unknown: it is
+// counted as unknown and never replaced by 0 or by an estimate.
+// When a report was ruled: its verdictAt, else (runs before 30 Dec 2026) the handoff entry
+// written by the same verdict, matched by report id. The oldest entries carry no report id,
+// and pairing those up by order would be a guess, so they stay unknown.
+function ruledAt(army, report) {
+  const own = Date.parse(report.verdictAt)
+  if (!Number.isNaN(own)) return { ms: own, source: 'report' }
+  const tag = report.verdict === 'accepted' ? 'APPROVED' : 'REQUEST_CHANGES'
+  const hits = report.id ? (army.handoffs || []).filter(h => h.report === report.id && h.tag === tag) : []
+  const ms = hits.length === 1 ? Date.parse(hits[0].at) : NaN
+  return Number.isNaN(ms) ? { ms: null, source: 'unknown' } : { ms, source: 'handoff' }
+}
+
+function cycleRow(army, agent) {
+  const reports = agent.reports || []
+  const row = { id: agent.id, filed: reports.length, ruled: 0, sentBack: 0, rounds: 0, ms: 0, timed: 0, unknown: 0, out: 0, superseded: 0, sources: { report: 0, handoff: 0, unknown: 0 } }
+  reports.forEach((r, i) => {
+    row.rounds = Math.max(row.rounds, r.round || 0)
+    if (r.verdict === 'superseded') row.superseded++
+    if (r.verdict !== 'accepted' && !SENT_BACK.includes(r.verdict)) return
+    row.ruled++
+    const ruled = ruledAt(army, r)
+    row.sources[ruled.source]++
+    if (r.verdict === 'accepted') return
+    row.sentBack++
+    // The same line of work as `report` uses: the next report to the same head on the same task.
+    const next = reports.slice(i + 1).find(n => (n.to || null) === (r.to || null) && sameWork(n, r))
+    if (!next) { row.out++; return }
+    const took = ruled.ms === null ? NaN : Date.parse(next.at) - ruled.ms
+    if (took >= 0) { row.ms += took; row.timed++ } else row.unknown++   // NaN, or a clock that ran backwards
+  })
+  return row
+}
+
+function reworkText(r) {
+  if (!r.sentBack) return 'none'
+  const minutes = r.ms / 60000
+  const parts = []
+  if (r.timed) parts.push(minutes < 0.05 ? '<0.1 min' : `${minutes.toFixed(1)} min`)
+  if (r.unknown) parts.push(r.timed || r.out ? `${r.unknown} unknown` : 'unknown')
+  if (r.out) parts.push(`${r.out} still out`)
+  return parts.join(' + ')
+}
+
+// The numbers `cycle` prints, and `thread:brief` too (S11). total is null when no report was filed.
+function cycleFigures(army) {
+  const rows = army.agents.map(x => cycleRow(army, x)).filter(r => r.filed)
+  const sum = (f) => rows.reduce((n, r) => n + f(r), 0)
+  const all = { id: 'total', rounds: Math.max(0, ...rows.map(r => r.rounds)) }
+  for (const k of ['filed', 'ruled', 'sentBack', 'ms', 'timed', 'unknown', 'out', 'superseded']) all[k] = sum(r => r[k])
+  const shown = (r) => ({ id: r.id, filed: r.filed, ruled: r.ruled, sentBack: r.sentBack, rate: r.ruled ? `${(100 * r.sentBack / r.ruled).toFixed(1)}%` : 'n/a', rounds: r.rounds, rework: reworkText(r) })
+  return {
+    agents: rows.map(shown),
+    total: rows.length ? shown(all) : null,
+    superseded: all.superseded,
+    awaitingRuling: all.filed - all.ruled - all.superseded,
+    rulingTimes: { report: sum(r => r.sources.report), handoff: sum(r => r.sources.handoff), unknown: sum(r => r.sources.unknown) },
+  }
+}
+
+cmds['cycle'] = (a) => {
+  const { agents, total, superseded, awaitingRuling: waiting, rulingTimes } = cycleFigures(loadArmy(a.run))
+  if (!total) return console.log(`No reports in run ${a.run}, so there is nothing to measure.`)
+  const table = [['agent', 'filed', 'ruled', 'sent back', 'rate', 'rounds', 'rework'], ...[...agents, total].map(r => Object.values(r).map(String))]
+  const width = table[0].map((_, i) => Math.max(...table.map(t => t[i].length)))
+  console.log(`How often work came back in run ${a.run}, and how long the rework took:`)
+  for (const t of table) console.log(`  ${t.map((c, i) => (i === 0 || i === 6 ? c.padEnd(width[i]) : c.padStart(width[i]))).join('  ').trimEnd()}`)
+  if (superseded || waiting) console.log(`Filed but not ruled: ${superseded} superseded, ${waiting} awaiting a ruling.`)
+  console.log(`Ruling times: ${rulingTimes.report} from the report, ${rulingTimes.handoff} from the handoff log, ${rulingTimes.unknown} unknown.`)
+  console.log('`army help` says what each number means.')
+}
+// ---- end a-cycle -------------------------------------------------------------------
+
+// ---- a-prompt (audit Wave 2h, PROTOCOL.md section 12): the prompt that spawns an agent, on
+// record against it, and the ruling on it. The text is kept byte for byte in the run's
+// prompts/filed/ folder; army.json holds who wrote it, its sha256 and the ruling. A ruling
+// belongs to one sha256, so an edited prompt has none. Nothing else reads these records:
+// spawning, status and reports never wait for a ruling.
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex')
+const given = (v) => typeof v === 'string' && v.trim() !== ''
+
+// Who rules: the first agent up the hire's reporting chain that did not write the prompt and
+// is not at the writer's own tier. Same tier is the same role, unless that agent stands above
+// the writer in the writer's own chain. null when nobody is left.
+function promptRuler(army, agentId, author) {
+  const writer = army.agents.find(x => x.id === author)
+  const seniors = chainAbove(army, author)
+  return chainAbove(army, agentId).find(id => {
+    const x = army.agents.find(y => y.id === id)
+    if (!x || id === agentId || id === author) return false
+    return !writer || x.role !== writer.role || seniors.includes(id)
+  }) || null
+}
+
+function promptAgent(army, a) {
+  if (!given(a.agent)) die('--agent <agentId> is required: the agent the prompt is for')
+  return army.agents.find(x => x.id === a.agent) || die(`no agent ${a.agent} in run ${a.run}`)
+}
+
+function readPrompt(file) {
+  try { return fs.readFileSync(path.resolve(file)) } catch (e) { return die(`cannot read ${file}: ${e.code || e.message}`) }
+}
+
+// Has the stored copy changed since it was filed? Then what a ruling would cover is unknown.
+function storedPromptProblem(runId, p) {
+  let buf
+  try { buf = fs.readFileSync(path.join(runDir(runId), p.file)) } catch { return `the stored copy ${p.file} is missing` }
+  return sha256(buf) === p.sha256 ? null : `the stored copy ${p.file} was changed after it was filed`
+}
+
+function promptStanding(army, agent, p) {
+  if (p.verdict !== 'unruled') return `${p.verdict} by ${p.ruledBy}`
+  const ruler = promptRuler(army, agent.id, p.author)
+  return ruler ? `unruled: ${ruler} rules on it` : `unruled: nobody above ${p.author} can rule on it, which is not an error`
+}
+
+cmds['prompt'] = (a) => {
+  const army = loadArmy(a.run)
+  const agent = promptAgent(army, a)
+  if (!given(a.author)) die('--author <agentId> is required: who wrote the prompt. It decides who may rule on it.')
+  { const why = idFlagRefusal('--author', a.author); if (why) die(why) }
+  if (isHumanName(a.author) || !army.agents.some(x => x.id === a.author)) die(`--author ${a.author} is not an agent in this run`)
+  if (!given(a.file)) die('--file <path> is required: the prompt, exactly as the agent will be given it')
+  const text = readPrompt(a.file)
+  if (!text.toString('utf8').trim()) die(`${a.file} is empty`)
+  const hash = sha256(text)
+  const list = agent.prompts || []
+  const same = list.filter(p => p.sha256 === hash)
+  // --author is self-reported, and it picks the ruler: the same text under a second author
+  // would hand the ruling back to the one who wrote it.
+  const other = same.find(p => p.author !== a.author)
+  if (other) die(`this exact text is already on record as written by ${other.author}, so it cannot be filed as ${a.author}'s`)
+  const back = same.find(p => SENT_BACK.includes(p.verdict))
+  if (back) die(`this exact text was sent back by ${back.ruledBy}: ${back.reason}\n  Fix that and change it before filing it again.`)
+  const last = list[list.length - 1]
+  if (last && last.sha256 === hash) return console.log(`already on record for ${agent.id}, sha256 ${hash}\n${promptStanding(army, agent, last)}`)
+  const entry = {
+    sha256: hash, at: nowIso(), author: a.author, bytes: text.length,
+    file: `prompts/filed/${agent.id}.${hash.slice(0, 16)}.md`,
+    verdict: 'unruled',                        // unruled|accepted|changes-requested|rejected
+  }
+  const stored = path.join(runDir(a.run), entry.file)
+  fs.mkdirSync(path.dirname(stored), { recursive: true })
+  fs.writeFileSync(`${stored}.tmp`, text)
+  fs.renameSync(`${stored}.tmp`, stored)
+  agent.prompts = [...list, entry]
+  saveArmy(a.run, army)
+  const standing = promptStanding(army, agent, entry)
+  appendEvent(a.run, { kind: 'prompt', agent: agent.id, level: 'info', msg: `Starting instructions for ${agent.name} put on record, written by ${a.author}; ${standing}` })
+  console.log(`prompt for ${agent.id} on record, sha256 ${hash}\n${standing}\nstored: ${path.relative(ROOT, stored)}`)
+}
+
+cmds['prompt:rule'] = (a) => {
+  const army = loadArmy(a.run)
+  const agent = promptAgent(army, a)
+  const p = (agent.prompts || []).slice(-1)[0]
+  if (!p) die(`${agent.id} has no prompt on record to rule on`)
+  if (!VERDICTS.includes(a.verdict)) die(`--verdict must be one of: ${VERDICTS.join(', ')}`)
+  if (!given(a.by)) die('--by <agentId> is required to rule on a prompt')
+  { const why = judgeRefusal(army, a.by, agent.id, 'prompt'); if (why) die(why) }
+  const ruler = promptRuler(army, agent.id, p.author)
+  if (a.by !== ruler) {
+    const who = ruler ? `only ${ruler} rules on ${agent.id}'s prompt` : `nobody above ${p.author} can rule on ${agent.id}'s prompt, so it stays on record as unruled`
+    die(a.by === p.author ? `${a.by} wrote this prompt, and the writer never rules on it: ${who}` : `${who}. --by ${a.by} is not.`)
+  }
+  { const why = qaAcceptRefusal(army, a.by, a.verdict); if (why) die(why) }
+  // The ruler names the text it read, so a prompt re-filed while it was reading is not ruled unread.
+  if (!given(a.sha) || !/^[0-9a-f]{12,64}$/.test(a.sha)) {
+    die(`--sha <hash> is required: the sha256 of the prompt you read, at least its first 12 characters. \`prompt:show --run ${a.run} --agent ${agent.id}\` prints it with the stored copy to read.`)
+  }
+  if (!p.sha256.startsWith(a.sha)) die(`--sha ${a.sha} is not the latest prompt for ${agent.id}. Read the latest one (\`prompt:show\`) and rule on that.`)
+  if (p.verdict !== 'unruled') die(`this prompt is already ${p.verdict} by ${p.ruledBy}. A changed prompt is filed and ruled again.`)
+  { const why = storedPromptProblem(a.run, p); if (why) die(`${why}, so nobody can show what is being ruled on. File the prompt again.`) }
+  if (a.verdict === 'accepted' && !given(a.evidence)) die('--evidence "<what you read and checked in it>" is required to accept a prompt')
+  if (a.verdict !== 'accepted' && !given(a.reason)) die('--reason "<exactly what is missing or wrong>" is required to send a prompt back')
+  Object.assign(p, {
+    verdict: a.verdict, verdictAt: nowIso(), ruledBy: a.by,
+    evidence: given(a.evidence) ? capText(a.evidence) : '', reason: given(a.reason) ? capText(a.reason) : '',
+  })
+  saveArmy(a.run, army)
+  appendEvent(a.run, {
+    kind: 'prompt', agent: agent.id, level: a.verdict === 'accepted' ? 'ok' : 'warn',
+    msg: `Starting instructions for ${agent.name} ${a.verdict} by ${a.by}${p.reason ? `: ${p.reason}` : ''}`,
+  })
+  console.log(`${agent.id}'s prompt ${p.sha256.slice(0, 12)}: ${a.verdict} by ${a.by}`)
+}
+
+cmds['prompt:show'] = (a) => {
+  const army = loadArmy(a.run)
+  if (a.file !== undefined) {
+    const agent = promptAgent(army, a)
+    if (!given(a.file)) die('--file <path> needs a path')
+    const hash = sha256(readPrompt(a.file))
+    const p = (agent.prompts || []).filter(x => x.sha256 === hash).slice(-1)[0]
+    return console.log(p ? `${agent.id}  ${hash}  ${promptStanding(army, agent, p)}` : `${agent.id}  ${hash}  not on record, so no ruling covers this text`)
+  }
+  for (const agent of a.agent === undefined ? army.agents : [promptAgent(army, a)]) {
+    const list = agent.prompts || []
+    if (!list.length) console.log(`${agent.id}  no prompt on record`)
+    for (const p of list) {
+      const bad = storedPromptProblem(a.run, p)
+      console.log(`${agent.id}  ${p.sha256}  ${p === list[list.length - 1] ? '' : '(older) '}${promptStanding(army, agent, p)}\n`
+        + `    written by ${p.author}, filed ${p.at}, ${p.bytes} bytes, ${path.relative(ROOT, path.join(runDir(a.run), p.file))}`
+        + `${p.reason ? `\n    reason: ${p.reason}` : ''}${bad ? `\n    WARNING: ${bad}` : ''}`)
+    }
+  }
+}
+// ---- end a-prompt ------------------------------------------------------------------
+
 cmds['help'] = () => {
   process.stdout.write(`army — state CLI for myarmy
 
   run:new --name "<project>" [--root <path>] [--mode new|existing] [--objective "..."] [--ceiling none|read-only]
   run:list
   phase <name> --run <id>
+       running --adopt: let this folder's supervisor watch a run that was copied here
   plan --run <id> [--file plan.json] [--objective "..."]
   hire --run <id> --id <agentId> --name "<name>" --role <commander|manager|tech-head|staff|qa>
        --department <dept>   required, except commander and manager (default: executive)
-       [--designation <catalogue designation>] [--assigned-by <agentId|rafiul>]
-       [--employee <employeeId>]   assign a company.json employee to this run
+       [--designation <catalogue designation>] [--assigned-by <agentId>]
+       [--employee <employeeId>]   somebody already in company.json; left out, they are new and get an id
+       refused: an id or name that reads as Rafiul, --assigned-by him, an unknown employee id, one person twice on a run
+       refused, with nothing written: an id already on the run, and a run that is done or stopped
        [--over-ceiling]            assign past the ${CEILING}-agent machine ceiling anyway
        [--title "..."] [--reports-to <agentId>] [--skills a,b] [--tools a,b]
        [--model opus|sonnet|haiku|fable]   default: opus for tech-head/qa/commander, sonnet otherwise
+  employee --run <id> --agent <id> [--to <employeeId>]
+       give somebody already on the run their employee id, and change nothing else about them;
+       without --to they get a new one. Refused: an unknown id, an id already on this run,
+       swapping an id, the supervisor (a program), a finished run
   model --run <id> --agent <id> --to <opus|sonnet|haiku|fable>
        an agent already running keeps the model it was spawned with
   status --run <id> --agent <id> --state <idle|working|verifying|blocked|waiting|done|failed>
        [--task "..."] [--note "..."] [--eta <minutes>]
+       working on a new task is refused until a checkpoint has been filed since the last one began.
+       Not for the first task, the same task, or after resume; an order Rafiul sent you passes once,
+       and one he sent somebody else with --order <his message id>
+       done is refused while a task of yours is in doing; tasks in todo do not stop it
+       working|verifying is refused while an order from Rafiul to you has waited 10 minutes;
+       reply to it first. Asking, checkpoint, report and every other state stay open
        blocked|waiting needs --on <msgId|askId|taskId|agentId|pause|stop> or --until <minutes|ISO time>
        (re-filing the same hold keeps it, and re-checks it). Refused: a hold on your own task,
        your own verdict, yourself or a message to you; a re-filed hold that has lifted or broken;
@@ -2178,13 +3014,29 @@ cmds['help'] = () => {
        gate and inbox print lifted and broken holds on stderr; a broken hold is asked of the commander
   task --run <id> --id <taskId> [--title "..."] [--owner <agentId>] [--state todo|doing|review|done|blocked] [--evidence "..."]
   log --run <id> [--agent <id>] [--level info|ok|warn|fail] --msg "..."
+       [--not-starting <agentId>]   --msg says why somebody who was hired will not be started. Kept on
+       their row with who said it. Only the commander, or an agent above them, may say so
   report --run <id> --agent <id> [--to <agentId>] --summary "..." [--evidence "..."] [--task t1,t2]
+       --task moves your own tasks to review, and replaces your open report only on those tasks.
+       Without it, the report replaces your latest one to that head if that is still open, and
+       accepting it ends the send-back count of all work you filed without --task, unless the
+       head names what was accepted with verdict --task. So name the task
+       [--files a,b]   refused while one of them is not committed, unless [--uncommitted "<why>"]
+       [--used "<skill>=<file it made, or how you used it>|<skill>=..."]   needed once, for every
+       skill you were hired with
+  uncommitted --run <id> --by <commander, manager or head> --why "<why>" | --off
+       nobody commits on this run: one reason for every report
   verdict --run <id> --agent <id> --verdict accepted|changes-requested|rejected
        [--reason "..."]   a send-back needs --by and --reason; the third one escalates to Rafiul
        accepted also requires --by <agentId> and --evidence "<what you ran, what it printed>";
        --by must be another agent in the run, never the one being ruled on
+       accepted moves the report's tasks from review to done; a send-back moves them to doing.
+       [--findings confirmed=<n>,downgraded=<n>,rejected=<n>|none]   needed to accept when the
+       evidence or the report counts findings as rejected or downgraded; it goes in the run's counters
+       --report <reportId> is needed when that agent has more than one open report
        accepted is refused while an open ask or message carries one of its tasks
-       (the report's --task, else every task the agent owns, plus any verdict --task)
+       (the report's --task, else every task the agent owns, plus any verdict --task),
+       or while a message to --by from Rafiul or an agent above it has no answer
   ask --run <id> [--agent <id>] --question "..." [--options "A|B"] [--detail "evidence so far"] [--scope sandbox|project|outside] [--task <taskId>]
        [--tags deploy,push,paid-api,sms,email,destructive,money,client] [--risk high]
        judged by capabilities.json: an approval cell holds it for Rafiul even under
@@ -2194,15 +3046,42 @@ cmds['help'] = () => {
        Capped at 300s, because the Bash tool kills a call at 600s.
   answer --run <id> --id <askId> --answer "..." --by <agentId>
        plain questions only, never your own; approvals are answered on the dashboard
-  msg --run <id> --from <agentId> --to <agentId> --question "..." [--kind question|order] [--task <taskId>]
+  msg --run <id> --from <agentId> --to <agentId> --question "..." [--kind question|order] [--task <taskId>] [--new]
+       refused while --to is waiting for your answer to a message: answer it with --answers,
+       or add --new when yours is about something else
   msg --run <id> --from <agentId> --answers <msgId> --answer "..."
        closes <msgId> exactly as reply does; an answer is not a new message
   inbox --run <id> --agent <id>                       (open questions and orders, oldest first, with ageMinutes)
   reply --run <id> --agent <id> --id <msgId> --answer "..."
        closes only a message addressed to --agent; the commander may close one for a finished agent
+       Anything from Rafiul that has waited 5 minutes, and any order between agents that has waited
+       15, is printed on stderr by the commands of the one it is for, the one who sent it and the commander, and by
+       gate; the first time it also goes on the feed. resume lists what is unanswered first
   meeting --run <id> --called-by <agentId> --about "<one line>" --with <id>,<id>,...
        the manager, a head or the commander calls agents of this run to the meeting-room table
   meeting:close --run <id> --id <meetingId> --outcome "<one line>" [--by <agentId>]
+  thread:list --run <id> --agent <id>
+       the conversations with Rafiul, as JSON: open or closed, the number of the last turn, and how
+       many turns of others this person has not read. Read-only
+  thread:read --run <id> --agent <id> --thread <threadId>
+       {thread, turns} as JSON, and records that this person has seen them
+  thread:say --run <id> --agent <id> --thread <threadId> --text "..." [--client <clientId>] [--played-by <commander>]
+       adds one turn and prints it as JSON. Sending it again with the same --client adds nothing;
+       other words under a used --client are refused.
+       Reading and saying need an employee id (army employee). A closed thread refuses a turn; only
+       Rafiul opens, closes and reopens one, on the dashboard. A turn is never an approval: use ask
+       Only the person the thread is with may speak in it, and the commander of the run
+  thread:wait --run <id> --agent <id> [--timeout <seconds>]
+       ends when Rafiul has said something this person has not seen, and prints it as JSON
+       {ended, threads}. Prints TIMEOUT and exits 2 when he has not: after 90 seconds, or
+       --timeout, 12 hours at most. For the working window, in the background; it marks nothing as
+       seen. The commander hears every thread whose own person is not listening, anybody else
+       only their own. One wait per person. Ends with exit 1 when a process it was started under
+       is gone, so never start it with a trailing &. docs/CONVERSATION-DESK.md is the page to follow
+  thread:brief --run <id> --agent <id> [--thread <threadId>] [--figures]
+       what is needed to answer him, as JSON: unanswered turns, the run, the machine ceiling, the
+       people and their ETAs, the numbers of cycle, the cost block of state, and the role documents
+       of the person the thread is with. --figures leaves their text out. Read-only
   control --run <id> [--autopilot false] [--paused true] [--stop true]
        the CLI may only make the run safer; autopilot on, unpause and un-stop are
        refused (control plane) and done by Rafiul on the dashboard
@@ -2221,16 +3100,51 @@ cmds['help'] = () => {
        only as true as its stated source: the CLI cannot tell an invented number from a real one.
   done --run <id> --msg "..." [--leave-open "<why>"]
        refused while an agent owes anything (so is phase done): a reply to an item from
-       Rafiul, a verdict, a task in doing or review, an answer to a routine ask; --leave-open
+       Rafiul, a verdict, a task in todo, doing or review, an answer to a routine ask, or while
+       somebody hired never started (start them, or log --not-starting); --leave-open
        closes anyway and records the reason, Rafiul's open ids and every obligation on
        army.closing. Approvals only Rafiul answers never block; they go on closing.awaitingRafiul
   obligations --run <id> [--agent <id>] [--json]
-       every report awaiting a verdict, task in doing/review, open ask and open order,
+       every report awaiting a verdict, task in todo/doing/review, open ask, open order and
+       person hired who never started,
        each with who owes it and whether that agent is alive, stale or gone. Read-only
+  cycle --run <id>
+       per agent and in total, how often work came back. Read-only
+         filed      reports filed, superseded and unruled ones included
+         ruled      reports a head accepted or sent back
+         sent back  of those ruled, how many were changes-requested or rejected
+         rate       sent back / ruled
+         rounds     the most send-backs any one piece of work reached
+         rework     minutes from each send-back to the agent's next report on that work,
+                    added up. Clock time: it includes waiting, not only work
+       "unknown" is a send-back whose time was not recorded, and is never counted as 0;
+       "still out" is one with no later report yet; "none" is nothing sent back
+  prompt --run <id> --agent <id> --author <agentId> --file <path>
+       put the prompt that spawns --agent on record, byte for byte, and print its sha256 and
+       who rules on it. Changed the prompt? File it again: it needs a new ruling
+  prompt:rule --run <id> --agent <id> --by <agentId> --sha <sha256, 12 characters or more>
+       --verdict accepted|changes-requested|rejected   (the latest prompt only)
+       accepted needs --evidence "<what you read and checked>"; a send-back needs --reason
+       --by is the agent the hire reports to; if that agent wrote the prompt, or has the
+       writer's role and is not one of the writer's own seniors, the next one up. Never the writer, never the
+       hire. With nobody left above, the prompt stays unruled, which is not an error.
+       Nothing waits for a ruling: status, report and hire work without one
+  prompt:show --run <id> [--agent <id>] [--file <path>]
+       the prompts on record and how each was ruled; with --file, whether a ruling covers
+       exactly that text. Read-only
+  checkpoint --run <id> --agent <id> [--done "..."] [--doing "..."] [--next "..."]
+       [--stuck "..."] [--files a,b] [--learned "..."]   needs --done, --doing or --next
+  resume --run <id> --agent <id>
+       everything a fresh session needs to take over that agent, from its last checkpoint
+  lesson <number>... --run <id> --approval <askId>
+       give a role a lesson from ${LESSONS_PROPOSED}, in roles/<designation>/LESSONS.md, never in
+       TRAINING.md. Refused unless Rafiul was asked to give it to its role, his answer covers the
+       number, and the list has not changed since he was asked.
+       A lesson already there is not written twice
   company --list                              every department, with its employees (no --run)
   company --who <employeeId>                  the employee and one line per project they are on
   company --in <department>                   that department's designations, from company.json's index
-  company --add --id <id> --name "..." [--department <dept>] [--designation <d>]
+  company --add [--id <id>] --name "..." [--department <dept>] [--designation <d>]
   company --init                              write company.json if it is not there
        departments and designations: docs/ROLE-CATALOGUE.md -> node bin/catalogue-check.mjs
 `)
@@ -2239,13 +3153,45 @@ cmds['help'] = () => {
 // Commands that read then write the same file. `ask:wait` is excluded on purpose:
 // it polls for minutes and takes the lock only around its own mutation.
 const MUTATING = new Set([
-  'plan', 'hire', 'status', 'task', 'report', 'verdict',
+  'plan', 'hire', 'employee', 'status', 'task', 'report', 'verdict',
   'ask', 'answer', 'msg', 'reply', 'control', 'ceiling', 'phase', 'done',
+  'prompt', 'prompt:rule', 'uncommitted',
 ])
+// These only read, so the supervisor hook below skips them: a loop it started would write to the run.
+// `thread:read` writes in its own thread who has seen it, and nothing on the run. `thread:wait`
+// writes only who is listening, in threads/.desk.
+const READ_ONLY = new Set(['cycle', 'prompt:show', 'thread:list', 'thread:read', 'thread:wait', 'thread:brief'])
 // ---- r3-meeting (staff-life): the verbs live in bin/meeting-lib.mjs ----------------
 Object.assign(cmds, meetingCommands({ loadArmy, saveArmy, appendEvent, die, nowIso }))
 MUTATING.add('meeting'); MUTATING.add('meeting:close')
 // ---- end r3-meeting -----------------------------------------------------------------
+// S8: not in MUTATING, or the run would wait while they wait for a thread's lock.
+Object.assign(cmds, threadCommands({
+  root: ROOT, cli: CLI, loadArmy, lockDir, writeJson, stillLocked, die, nowIso,
+  beat: (runId, id) => orReason(() => withLock(runId, () => {
+    const army = loadArmy(runId)
+    const agent = army.agents.find(x => x.id === id) || die(`${id} is not on the run any more`)
+    agent.lastBeat = nowIso()
+    saveArmy(runId, army)
+  })),
+  // S11. Asked every second for as long as somebody waits, so it reads that one run and no more.
+  alive: (runId, id) => {
+    const army = isRunId(runId) ? readJsonLoose(path.join(runPath(runId), 'army.json'), null) : null
+    const agent = army && Array.isArray(army.agents) ? army.agents.find(x => x && x.id === id) : null
+    return !!agent && liveness(agent, army) === 'alive'
+  },
+  facts: (runId, army) => {
+    const { active, stale } = scanAgents()
+    return {
+      gate: gateWord(runId),
+      machine: { active: active.length, ceiling: CEILING, free: Math.max(0, CEILING - active.length), silent: stale.map(({ runId: run, id, age }) => ({ runId: run, id, ageMinutes: age })) },
+      cycle: cycleFigures(army),
+      cost: costBlock(runId, army),
+    }
+  },
+  roleDocs: (agent) => roleDocsFor(agent).map(f => path.join(ROOT, f)),
+  employee: (id) => loadCompany().employees.find(e => e && e.id === id) || null,
+}))
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]
@@ -2258,10 +3204,12 @@ if ('run' in parsed) checkRunId(parsed.run)
 // log --msg and verdict --reason must not carry a task id, finding code, file path or
 // agent id of the run (bin/plain-check.mjs, PROTOCOL.md section 11). --evidence is
 // never checked. Runs before the command, so a refused command writes nothing.
-if (PLAIN_FIELDS[cmd]) {
+// A ruling on a prompt is a verdict, so its --reason is held to the same rule.
+const plainAs = cmd === 'prompt:rule' ? 'verdict' : cmd
+if (PLAIN_FIELDS[plainAs]) {
   let plainArmy = {}
   if (typeof parsed.run === 'string') { try { plainArmy = loadArmy(parsed.run) } catch { plainArmy = {} } }
-  const plainWhy = plainCommandRefusal(cmd, parsed, plainArmy)
+  const plainWhy = plainCommandRefusal(plainAs, parsed, plainArmy)
   if (plainWhy) die(plainWhy)
 }
 // ---- end r3-plain writing check ------------------------------------------------------
@@ -2306,7 +3254,7 @@ if (parsed.run && ['verdict', 'task', 'hire'].includes(cmd)) {
   }
 }
 // ---- end r2-qafix-m6 ---------------------------------------------------------------
-if (MUTATING.has(cmd) && parsed.run) withLock(parsed.run, () => cmds[cmd](parsed))
+if ((MUTATING.has(cmd) || (cmd === 'log' && parsed['not-starting'] !== undefined)) && parsed.run) withLock(parsed.run, () => cmds[cmd](parsed))
 else await cmds[cmd](parsed)
 
 // ---- M15 supervisor hook (staff-super, r2-super) ---------------------------------
@@ -2314,8 +3262,48 @@ else await cmds[cmd](parsed)
 // (bin/supervisor-loop.mjs, detached) if none is alive for that run. This is what
 // makes the supervisor run without anyone typing it (MISTAKES.md #18). It never
 // fails the command: ensureLoop swallows its own errors. ARMY_SUPERVISOR=off skips it.
-if (parsed.run && process.env.ARMY_SUPERVISOR !== 'off') {
+// s-nag: only the project a run belongs to watches it. A run belongs to the folder that
+// moved it to `running`. A copied running run is left alone unless --adopt.
+if (cmd === 'phase' && phaseWas !== null && (parsed._[0] || parsed.to) === 'running') {
+  try {
+    const { homeState, stampHome } = await import('./supervisor-lib.mjs')
+    const home = homeState(ROOT, parsed.run)
+    if (parsed.adopt || (home === 'unknown' && phaseWas !== 'running')) stampHome(ROOT, parsed.run)
+    else if (home !== 'home') process.stderr.write(`note: no supervisor watches run ${parsed.run} here, because it looks like a copy of a run that belongs to another folder. To watch it here: phase running --run ${parsed.run} --adopt\n`)
+  } catch { /* the watcher never breaks the CLI */ }
+}
+if (parsed.run && !READ_ONLY.has(cmd) && process.env.ARMY_SUPERVISOR !== 'off') {
   try { (await import('./supervisor-lib.mjs')).ensureLoop(ROOT, parsed.run) } catch { /* the watcher never breaks the CLI */ }
+}
+// ---- s-sup-questions, s-sup-orders ------------------------------------------------
+// What has waited too long is printed after every command of whoever can move it, and kept on
+// the feed once. It runs last, holds no lock and never fails a command that has already worked.
+// The event names no agent, so it cannot read as a sign of life from the one who is silent.
+// Left out: commands that print the open items themselves, and those only a program reads.
+const NO_NOTICE = new Set([...READ_ONLY, 'inbox', 'resume', 'state', 'obligations', 'done', 'ask:wait'])
+if (typeof parsed.run === 'string' && !NO_NOTICE.has(cmd)) {
+  try {
+    const messages = looseMessages(parsed.run)
+    const army = readJsonLoose(path.join(runDir(parsed.run), 'army.json'), {})
+    const text = (v) => (typeof v === 'string' ? v : null)
+    const owner = cmd === 'task' ? ((army.tasks || []).find(t => t.id === parsed.id) || {}).owner : null
+    const viewer = text(parsed.by) || text(parsed.from) || text(parsed.agent) || owner || null
+    const late = overdueFor({ army, messages }, viewer)
+    for (const m of late.slice(0, 5)) process.stderr.write(`${overdueLine(m, { army }, viewer, parsed.run)}\n`)
+    if (late.length > 5) process.stderr.write(`army: and ${late.length - 5} more like these: inbox --run ${parsed.run}${viewer && viewer === late[5].to ? ` --agent ${viewer}` : ''}\n`)
+    if (late.length && cmd !== 'gate') {
+      const feed = fs.readFileSync(path.join(runDir(parsed.run), 'events.ndjson'), 'utf8')
+      for (const m of late) {
+        if (feed.includes(`"notice":${JSON.stringify(m.id)}`)) continue
+        appendEvent(parsed.run, { kind: 'log', agent: null, level: 'warn', notice: m.id, msg: `${isHumanName(m.from) ? 'Rafiul' : 'An agent'} is still waiting for an answer after ${Number.isNaN(Date.parse(m.at)) ? 'an unknown time' : fmtAge(minutesSince(m.at))}. ${m.id}, ${m.kind === 'order' ? 'an order' : 'a question'} from ${m.from} to ${m.to}.` })
+      }
+    }
+  } catch { /* the command itself has worked */ }
+}
+// Row 17: said where an answer from Rafiul is about to be waited for.
+if (typeof parsed.run === 'string' && ['gate', 'ask', 'ask:wait'].includes(cmd)) {
+  const down = dashboardDown(readJsonLoose(path.join(runPath(parsed.run), 'supervisor', 'dashboard.json'), null))
+  if (down) process.stderr.write(`army: ${down}\n`)
 }
 // `task --proposal <id>` links a task to the proposal it implements (validated above).
 if (cmd === 'task' && parsed.run && typeof parsed.proposal === 'string' && parsed.id) {

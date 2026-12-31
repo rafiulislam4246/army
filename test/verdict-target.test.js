@@ -27,12 +27,12 @@ beforeEach(() => {
   sb = sandbox()
   runId = sb.newRun({
     agents: [
-      { id: 'boss', name: 'Commander', role: 'commander', title: 'Commander', model: 'opus', reportsTo: null, skills: ['myarmy'] },
-      { id: 'th-ux', name: 'UX head', role: 'tech-head', title: 'UX', model: 'opus', reportsTo: 'boss', skills: ['code-review-and-quality'] },
-      { id: 'th-office', name: 'Office head', role: 'tech-head', title: 'Office', model: 'opus', reportsTo: 'boss', skills: ['code-review-and-quality'] },
-      { id: 'staff-drill', name: 'Drill', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-ux', skills: ['test-driven-development'] },
-      { id: 'staff-peer', name: 'Peer', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-ux', skills: ['test-driven-development'] },
-      { id: 'qa-x', name: 'QA', role: 'qa', title: 'Breaker', model: 'opus', reportsTo: 'th-ux', skills: ['code-review-and-quality'] },
+      { id: 'boss', name: 'Commander', role: 'commander', department: 'executive', designation: 'chief-of-staff', title: 'Commander', model: 'opus', reportsTo: null, skills: ['myarmy'] },
+      { id: 'th-ux', name: 'UX head', role: 'tech-head', designation: 'architect', title: 'UX', model: 'opus', reportsTo: 'boss', skills: ['code-review-and-quality'] },
+      { id: 'th-office', name: 'Office head', role: 'tech-head', designation: 'architect', title: 'Office', model: 'opus', reportsTo: 'boss', skills: ['code-review-and-quality'] },
+      { id: 'staff-drill', name: 'Drill', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-ux', skills: ['test-driven-development'] },
+      { id: 'staff-peer', name: 'Peer', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-ux', skills: ['test-driven-development'] },
+      { id: 'qa-x', name: 'QA', role: 'qa', designation: 'qa-analyst-and-tester', title: 'Breaker', model: 'opus', reportsTo: 'th-ux', skills: ['code-review-and-quality'] },
     ],
   })
 })

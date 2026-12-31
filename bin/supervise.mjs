@@ -13,7 +13,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { brokenHolds, holdKey } from './guards.mjs'   // r5-live-b5 (staff-guards)
+import { brokenHolds, holdKey, dashboardDown, SUPERVISOR_ID } from './guards.mjs'   // r5-live-b5 (staff-guards)
+import { runPath } from './org-lib.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -26,6 +27,7 @@ export const KIND_SHAPE = {
   'task-done-no-evidence': 'A', 'report-past-head': 'C', 'task-owner-unknown': 'C', 'task-unowned': 'C',
   'readonly-changed': 'C', 'no-skills': 'B',
   'broken-hold': 'E',   // r5-live-b5
+  'dashboard-down': 'E',   // row 17
 }
 
 export function analyse(dir, { now = Date.now(), project: projectFlag = null, readonly = false, runId = path.basename(dir) } = {}) {
@@ -52,7 +54,8 @@ const has = (n) => n === '--readonly' ? readonly : false
 
 const spawned = army.agents.filter(a => a.role !== 'commander')
 const runAge = mins(army.createdAt) ?? 0
-const neverSpoke = spawned.filter(a => !a.lastBeat)
+// Row 36: the supervisor is the program doing this check, so it never files a status.
+const neverSpoke = spawned.filter(a => !a.lastBeat && a.id !== SUPERVISOR_ID)
 if (army.phase === 'running' && neverSpoke.length) {
   // A head or QA agent is normally spawned in a later wave, so early silence is
   // expected. It only means something once the run has had time to reach them.
@@ -153,6 +156,12 @@ for (const m of messages.filter(x => x.state === 'open')) {
   }
 }
 
+// --- row 17: is the dashboard there to answer an approval on ---------------
+{
+  const down = dashboardDown(read(path.join('supervisor', 'dashboard.json'), null), now)
+  if (down && !['done', 'stopped'].includes(army.phase)) flagIt('high', 'dashboard', down, 'dashboard-down')
+}
+
 // --- did anyone touch the code on a read-only run -------------------------
 
 const project = projectFlag || army.projectRoot
@@ -198,6 +207,8 @@ const reports = army.agents.reduce((n, a) => n + (a.reports || []).length, 0)
 const SENT_BACK = new Set(['rejected', 'changes-requested'])
 const accepted = army.agents.reduce((n, a) => n + (a.reports || []).filter(r => r.verdict === 'accepted').length, 0)
 const rejected = army.agents.reduce((n, a) => n + (a.reports || []).filter(r => SENT_BACK.has(r.verdict)).length, 0)
+const counted = army.agents.flatMap(a => (a.reports || []).map(r => r.findings).filter(Boolean))   // row 5
+const findings = (k) => counted.reduce((n, f) => n + (f[k] || 0), 0)
 const escalated = approvals.filter(x => x.kind === 'escalation').length
 
 const out = []
@@ -206,9 +217,10 @@ out.push(`phase      ${army.phase}   elapsed ${mins(army.createdAt)}m`)
 out.push(`agents     ${spawned.length} spawned — ${Object.entries(byState).map(([k, v]) => `${v} ${k}`).join(', ') || 'none active'}`)
 out.push(`tasks      ${(army.tasks || []).filter(t => t.state === 'done').length}/${(army.tasks || []).length} done`)
 out.push(`reports    ${reports} filed, ${accepted} accepted, ${rejected} rejected${escalated ? `, ${escalated} escalated to Rafiul` : ''}`)
+if (counted.length) out.push(`findings   ${findings('confirmed')} confirmed, ${findings('downgraded')} downgraded, ${findings('rejected')} rejected`)
 out.push(`events     ${events.length}, last ${events.length ? mins(events[events.length - 1].at) + 'm ago' : 'none'}`)
 
-if (rejected === 0 && accepted >= 3) {
+if (rejected === 0 && accepted >= 3 && !findings('rejected') && !findings('downgraded')) {
   out.push('')
   out.push('note       nothing has been rejected yet. A verifier that accepts everything')
   out.push('           is indistinguishable from no verifier — worth a look.')
@@ -240,7 +252,8 @@ if (isMain) {
   if (!runId) { process.stderr.write('usage: supervise <runId> [--project <path>] [--readonly] [--json]\n'); process.exit(2) }
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(runId) || runId.includes('..')) { process.stderr.write(`bad run id: ${runId}\n`); process.exit(2) }
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null }
-  const dir = path.join(ROOT, 'runs', runId)
+  let dir
+  try { dir = runPath(ROOT, runId) } catch (e) { process.stderr.write(`${e.message}\n`); process.exit(2) }
   if (!fs.existsSync(dir)) { process.stderr.write(`no such run: ${runId}\n`); process.exit(2) }
   const res = analyse(dir, { runId, project: flag('--project'), readonly: argv.includes('--readonly') })
   if (res.error) { process.stderr.write(`${res.error}\n`); process.exit(2) }

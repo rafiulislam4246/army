@@ -8,7 +8,7 @@
 //        [--roles-dir <dir>] [--json-out <file>] [--company <file>]
 //
 // company.json carries a designations index on each department (mistake #28), so the
-// CLI and the dashboard can say who is in a department without opening 42 ROLE.md
+// CLI and the dashboard can say who is in a department without opening all the ROLE.md
 // files. --write regenerates that index and touches nothing else in company.json;
 // the check fails when the index drifts from the catalogue or from roles/ on disk.
 // The index is only read or written for the real company.json (or --company): a

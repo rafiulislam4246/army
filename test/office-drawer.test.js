@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runsInFilter, asksForDrawer, waitingReportCount, parseDrawerTab } from '../dashboard/components/shell/drawerModel.ts'
+import { runsInFilter, asksForDrawer, waitingReportCount, parseDrawerTab, DRAWER_TABS } from '../dashboard/components/shell/drawerModel.ts'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8')
@@ -44,9 +44,11 @@ test('waiting for Rafiul: latest report submitted, to null or off-roster, or aut
   assert.equal(waitingReportCount([run]), 3)
 })
 
-test('tab param: only the three tabs', () => {
+test('tab param: only the four tabs', () => {
   assert.equal(parseDrawerTab('orders'), 'orders')
   assert.equal(parseDrawerTab('reports'), 'reports')
+  assert.equal(parseDrawerTab('conversation'), 'conversation')
+  assert.deepEqual(DRAWER_TABS, ['approvals', 'orders', 'reports', 'conversation'])
   assert.equal(parseDrawerTab('x'), 'approvals')
   assert.equal(parseDrawerTab(null), 'approvals')
 })

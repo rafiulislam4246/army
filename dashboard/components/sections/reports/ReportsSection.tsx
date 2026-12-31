@@ -20,8 +20,8 @@ function tries(r: ReportRow): string {
 // The staff claim (claimEvidence) and the head's own rerun (evidence after a
 // verdict) sit side by side, because identical lines mean nobody verified anything.
 
-const TONE: Record<ReportStatus, Tone> = { waiting: 'brand', accepted: 'ok', 'sent-back': 'fail', superseded: 'info' }
-const ORDER: ReportStatus[] = ['waiting', 'accepted', 'sent-back', 'superseded']
+const TONE: Record<ReportStatus, Tone> = { waiting: 'brand', accepted: 'ok', 'sent-back': 'fail', superseded: 'info', unchecked: 'info' }
+const ORDER: ReportStatus[] = ['waiting', 'accepted', 'sent-back', 'superseded', 'unchecked']
 
 function Evidence({ label, text, none, tint, open }: { label: string; text: string | null; none: string; tint?: boolean; open: boolean }) {
   return (
@@ -56,7 +56,7 @@ function Report({ r, name, names }: { r: ReportRow; name: (id: string | null) =>
         <Evidence label={`What ${r.agentName} says proves it`} text={r.claim} open={open}
           none={r.claimMissing === 'not-kept' ? 'Not kept: this report is older than the record that keeps the proof apart.' : 'No proof was handed in with this report.'} />
         <Evidence label={r.verifiedBy ? `What ${name(r.verifiedBy)} ran to check it` : 'What the checker ran'} text={r.head} tint open={open}
-          none={r.status === 'waiting' ? 'Not checked yet.' : r.status === 'superseded' ? 'Never checked: a newer report replaced it.' : 'The check was recorded without its proof.'} />
+          none={r.status === 'waiting' ? 'Not checked yet.' : r.status === 'unchecked' ? 'Never checked: the run ended first.' : r.status === 'superseded' ? 'Never checked: a newer report replaced it.' : 'The check was recorded without its proof.'} />
       </div>
       {long ? (
         <button type="button" className="ob-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -92,15 +92,15 @@ export default function ReportsSection({ run: forRun, topKey }: { run?: Run | nu
   return (
     <div className="ob" data-testid="reports">
       <p className="ob-lede">
-        <strong>{counts.total}</strong> {counts.total === 1 ? 'report' : 'reports'} on <strong>{run.project || run.runId}</strong>. {counts.waiting} waiting to be checked, {counts.accepted} checked and accepted, {counts['sent-back']} sent back for changes, {counts.superseded} replaced by a newer one. When the same work comes back a third time, it comes to you to decide.
+        <strong>{counts.total}</strong> {counts.total === 1 ? 'report' : 'reports'} on <strong>{run.project || run.runId}</strong>. {counts.waiting} waiting to be checked, {counts.accepted} checked and accepted, {counts['sent-back']} sent back for changes, {counts.superseded} replaced by a newer one{counts.unchecked ? `, ${counts.unchecked} never checked before the run ended` : ''}. When the same work comes back a third time, it comes to you to decide.
       </p>
       <div className="ob-filters" role="group" aria-label="Filter the reports">
         <div className="ob-seg">
           <button type="button" className="ob-seg-item" aria-pressed={only === null} onClick={() => setOnly(null)}>All <span className="ob-seg-n">{counts.total}</span></button>
-          {ORDER.map((s) => (
+          {ORDER.filter((s) => s !== 'unchecked' || counts.unchecked).map((s) => (
             <button key={s} type="button" className="ob-seg-item" aria-pressed={only === s} onClick={() => setOnly(s)} data-testid={`reports-${s}`}>
               <span className={`ob-dot is-${TONE[s]}`} aria-hidden="true" />
-              {STATUS_WORD[s]} <span className="ob-seg-n">{counts[s]}</span>
+              {STATUS_WORD[s]} <span className="ob-seg-n">{counts[s] ?? 0}</span>
             </button>
           ))}
         </div>

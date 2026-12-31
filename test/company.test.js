@@ -150,14 +150,56 @@ test('T1.2 plan --file applies the same department rule', () => {
   assert.match(r.err, /needs --department/)
 })
 
+// Two records in the exact shape the CLI wrote on 28 December 2026, before the company
+// fields: the same keys as runs/2026-12-28-ads-system-audit (no handoffs) and
+// runs/2026-12-28-army-command-center (handoffs, an answered ask, report counters), with
+// short texts. Kept here so the test does not need those folders.
+const T0 = '2026-12-28T15:07:31.414Z'
+const oldAgent = (id, role, reportsTo, more = {}) => ({
+  id, name: id, role, model: 'opus', title: `The ${role}`, reportsTo, skills: [], tools: [], tasks: ['hold the chain'],
+  state: 'done', task: 'finished', note: '', etaMinutes: 0, etaAt: null, startedAt: T0, lastBeat: T0,
+  reports: [], counts: { done: 1, failed: 0 }, ...more,
+})
+const oldArmy = (runId, more, earlier = []) => ({
+  runId, project: 'An old project', projectRoot: '/tmp', mode: 'existing', phase: 'done', objective: 'An old objective',
+  createdAt: T0, updatedAt: T0, estimate: { agents: 2, wallClockMinutes: 75, note: 'one wave' },
+  agents: [
+    oldAgent('commander', 'commander', null),
+    oldAgent('mgr', 'manager', 'commander', {
+      skills: ['forge'],
+      reports: [...earlier, { at: T0, to: 'commander', summary: 'Wave 1 closed', evidence: 'node --test -> 130 pass', verdict: 'accepted', verifiedBy: 'commander', reason: '' }],
+    }),
+  ],
+  tasks: [{ id: 't-one', title: 'Task one', owner: 'mgr', state: 'done', evidence: 'node --test -> 130 pass' }],
+  stats: { done: 1, total: 1 }, ...more,
+})
+const OLD_CONTROL = { autopilot: false, paused: false, stopRequested: false, updatedAt: T0 }
+const OLD_RUNS = [
+  { army: oldArmy('2026-12-28-ads-system-audit'), approvals: { items: [] } },
+  {
+    army: oldArmy('2026-12-28-army-command-center', {
+      stats: { done: 1, total: 1, reports: { filed: 3, submitted: 0, superseded: 1, accepted: 1, rejected: 1, escalated: 0 } },
+      handoffs: [{ at: T0, tag: 'READY_FOR_REVIEW', from: 'mgr', to: 'commander', round: 0, summary: 'Wave 1 closed', evidence: 'node --test -> 130 pass' }],
+    }, [
+      // A replaced report and a sent-back one, from before reports had ids: they point at each other by time.
+      { at: '2026-12-28T14:00:00.000Z', to: 'commander', summary: 'First try', evidence: 'node --test -> 128 pass', verdict: 'superseded', round: 0, supersededAt: '2026-12-28T14:30:00.000Z', reason: '' },
+      { at: '2026-12-28T14:30:00.000Z', to: 'commander', summary: 'Second try', evidence: '', claimEvidence: 'node --test -> 129 pass', verdict: 'changes-requested', round: 1, supersedes: '2026-12-28T14:00:00.000Z', verifiedBy: 'commander', reason: 'One test is still red.' },
+    ]),
+    approvals: { items: [{
+      id: 'ask-my7kb24q-bcmw', at: T0, agent: 'mgr', question: 'Now, or later?', detail: 'Not blocked by this.', options: ['Later', 'Now'],
+      tags: '', risky: false, state: 'answered', answer: 'Later', answeredBy: 'rafiul', answeredAt: T0,
+    }] },
+  },
+]
+
 test('T1.2 an army.json written before these fields existed still loads and takes status', () => {
   const sb = sandbox()
-  for (const old of ['2026-12-28-ads-system-audit', '2026-12-28-army-command-center']) {
-    const src = path.join(REPO, 'runs', old)
+  for (const rec of OLD_RUNS) {
+    const old = rec.army.runId
     const dst = path.join(sb.root, 'runs', old)
     fs.mkdirSync(dst)
-    for (const f of ['army.json', 'control.json', 'approvals.json']) {
-      if (fs.existsSync(path.join(src, f))) fs.copyFileSync(path.join(src, f), path.join(dst, f))
+    for (const [f, body] of [['army.json', rec.army], ['control.json', OLD_CONTROL], ['approvals.json', rec.approvals]]) {
+      fs.writeFileSync(path.join(dst, f), JSON.stringify(body, null, 2))
     }
     const first = sb.army(old).agents[0]
     const s = sb.run('status', '--run', old, '--agent', first.id, '--state', 'working', '--task', 'migration probe')

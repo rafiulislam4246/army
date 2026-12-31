@@ -52,12 +52,55 @@ function brokenCopy(mutate) {
   return file
 }
 
-test('M1.1/M1.2 the real catalogue passes: exit 0, 93 designations, 14 departments', () => {
+test('M1.1/M1.2 the real catalogue passes: exit 0, 97 designations, 14 departments', () => {
   const r = check()
   assert.equal(r.code, 0, `${r.out}\n${r.err}`)
-  assert.match(r.out, /93 designations/)
+  assert.match(r.out, /97 designations/)
   assert.match(r.out, /14 departments/)
   assert.match(r.out, /0 problems/)
+})
+
+// a-designations (30 Dec, audit waves 2d, 2f, 2h): the four jobs nobody owned.
+const FOUR = [
+  { slug: 'corporate-strategist', department: 'business-development', reportsTo: 'Owner', notThe: 'Management Analyst', source: /No clean SOC code.*ESCO 1213\.2\.2/ },
+  { slug: 'devops-engineer', department: 'engineering', reportsTo: 'Engineering Manager', notThe: 'Systems Administrator', source: /^SOC 15-1252\.00.*ESCO 2512\.7/ },
+  { slug: 'prompt-and-evals-engineer', department: 'engineering', reportsTo: 'Delivery Manager', notThe: 'QA Analyst and Tester', source: /^SYN\. No clean SOC code/ },
+  { slug: 'session-continuity-coordinator', department: 'operations', reportsTo: 'Delivery Manager', notThe: 'Document Management Specialist', source: /^SYN\. No clean SOC code/ },
+]
+
+test('the four missing jobs are in the catalogue, each with its department, its neighbour named, its source and a role folder', () => {
+  const cat = JSON.parse(fs.readFileSync(path.join(REPO, 'bin', 'catalogue.json'), 'utf8'))
+  for (const want of FOUR) {
+    const d = cat.designations.find(x => x.slug === want.slug)
+    assert.ok(d, `${want.slug} is not in the catalogue`)
+    assert.equal(d.department, want.department, want.slug)
+    assert.equal(d.reportsTo, want.reportsTo, want.slug)
+    assert.ok(d.accountableFor.includes(want.notThe), `${want.slug} does not say where the ${want.notThe} takes over: ${d.accountableFor}`)
+    assert.ok(cat.designations.some(x => x.name.includes(want.notThe)), `${want.notThe} is not a row`)
+    assert.match(d.source, want.source, want.slug)
+    const role = fs.readFileSync(path.join(REPO, 'roles', want.slug, 'ROLE.md'), 'utf8')
+    assert.ok(role.includes(want.notThe), `${want.slug}/ROLE.md does not carry the boundary`)
+    assert.ok(fs.readFileSync(path.join(REPO, 'roles', want.slug, 'TRAINING.md'), 'utf8').startsWith(`# Training — ${want.slug}\n`))
+  }
+})
+
+test('a row number quoted in the prose still points at the job it names', () => {
+  // "Architect #40", "Internal Auditor (#86)", "Management Analyst (row 74)": adding a row
+  // renumbers everything below it, and nothing else would notice a stale reference.
+  const md = fs.readFileSync(CATALOGUE, 'utf8')
+  const { designations } = JSON.parse(fs.readFileSync(path.join(REPO, 'bin', 'catalogue.json'), 'utf8'))
+  const words = (s) => s.toLowerCase().match(/[a-z]{2,}/g) || []
+  let n = 0
+  for (const m of md.matchAll(/([A-Za-z][A-Za-z /]*[A-Za-z])\*{0,2} (?:\((?:SOC [\d.-]+, )?)?(?:#|row )(\d{1,2})\b/g)) {
+    const row = designations[Number(m[2]) - 1]
+    assert.ok(row, `"${m[0]}" points past the last row`)
+    const first = row.aliases.map(a => a.split('-')[0]).concat(words(row.label))
+    const named = words(m[1]).slice(-3)
+    if (!/[A-Z][A-Za-z]*(?: role)?$/.test(m[1]) || /\b[Ww]here$/.test(m[1])) continue   // no job name in front of it
+    assert.ok(named.some(w => first.includes(w)), `"${m[0]}" but row ${row.n} is ${row.name}`)
+    n++
+  }
+  assert.ok(n >= 40, `only ${n} references read`)
 })
 
 test('M1.1 a row with no deliverable fails, naming the row', () => {

@@ -219,6 +219,12 @@
           "name": "Market Entry Analyst",
           "scale": "LB",
           "role": true
+        },
+        {
+          "slug": "corporate-strategist",
+          "name": "Corporate Strategist / Strategic Planning Manager",
+          "scale": "Lux",
+          "role": true
         }
       ]
     },
@@ -322,6 +328,18 @@
           "slug": "it-project-manager",
           "name": "IT Project Manager",
           "scale": "Lux",
+          "role": true
+        },
+        {
+          "slug": "devops-engineer",
+          "name": "DevOps Engineer / Platform Engineer",
+          "scale": "LB",
+          "role": true
+        },
+        {
+          "slug": "prompt-and-evals-engineer",
+          "name": "Prompt and Evals Engineer",
+          "scale": "LB",
           "role": true
         }
       ]
@@ -495,6 +513,12 @@
           "name": "Management Analyst",
           "scale": "Lux",
           "role": true
+        },
+        {
+          "slug": "session-continuity-coordinator",
+          "name": "Session Continuity Coordinator",
+          "scale": "LB",
+          "role": true
         }
       ]
     },
@@ -652,5 +676,198 @@
       ]
     }
   ],
-  "employees": []
+  "employees": [
+    {
+      "id": "emp-001",
+      "name": "Commander",
+      "department": "executive",
+      "designation": "chief-of-staff",
+      "floor": 1,
+      "createdAt": "2026-12-30T11:56:40.541Z"
+    },
+    {
+      "id": "emp-002",
+      "name": "Audit head",
+      "department": "engineering",
+      "designation": "architect",
+      "floor": 7,
+      "createdAt": "2026-12-30T11:56:40.775Z"
+    },
+    {
+      "id": "emp-003",
+      "name": "CLI",
+      "department": "engineering",
+      "designation": "software-developer",
+      "floor": 7,
+      "createdAt": "2026-12-30T11:56:40.997Z"
+    },
+    {
+      "id": "emp-004",
+      "name": "Docs",
+      "department": "administration-front-office",
+      "designation": "document-management-specialist",
+      "floor": 14,
+      "createdAt": "2026-12-30T11:56:41.274Z"
+    },
+    {
+      "id": "emp-005",
+      "name": "Catalogue",
+      "department": "product",
+      "designation": "systems-analyst",
+      "floor": 6,
+      "createdAt": "2026-12-30T11:56:41.514Z"
+    },
+    {
+      "id": "emp-006",
+      "name": "Chart",
+      "department": "engineering",
+      "designation": "web-developer",
+      "floor": 7,
+      "createdAt": "2026-12-30T11:56:41.718Z"
+    },
+    {
+      "id": "emp-007",
+      "name": "Office",
+      "department": "engineering",
+      "designation": "web-developer",
+      "floor": 7,
+      "createdAt": "2026-12-30T11:56:41.879Z"
+    },
+    {
+      "id": "emp-008",
+      "name": "Scope",
+      "department": "product",
+      "designation": "systems-analyst",
+      "floor": 6,
+      "createdAt": "2026-12-30T11:56:42.074Z"
+    },
+    {
+      "id": "emp-009",
+      "name": "Routes",
+      "department": "engineering",
+      "designation": "web-developer",
+      "floor": 7,
+      "createdAt": "2026-12-30T11:56:42.275Z"
+    },
+    {
+      "id": "emp-010",
+      "name": "Quality",
+      "department": "operations",
+      "designation": "quality-control-systems-manager",
+      "floor": 11,
+      "createdAt": "2026-12-30T11:56:42.463Z"
+    },
+    {
+      "id": "emp-011",
+      "name": "Manager",
+      "department": "executive",
+      "designation": "delivery-manager",
+      "floor": 1,
+      "createdAt": "2026-12-30T11:56:42.603Z"
+    },
+    {
+      "id": "emp-012",
+      "name": "Assistant",
+      "department": "administration-front-office",
+      "designation": "executive-secretary",
+      "floor": 14,
+      "createdAt": "2026-12-30T11:56:42.683Z"
+    },
+    {
+      "id": "emp-013",
+      "name": "Commander",
+      "department": "executive",
+      "designation": "chief-of-staff",
+      "floor": 1,
+      "createdAt": "2026-12-30T19:16:32.032Z"
+    },
+    {
+      "id": "emp-014",
+      "name": "Dashboard head",
+      "department": "design",
+      "designation": "web-and-digital-interface-designer",
+      "floor": 8,
+      "createdAt": "2026-12-30T19:16:32.539Z"
+    },
+    {
+      "id": "emp-015",
+      "name": "Web developer 1",
+      "department": "engineering",
+      "designation": "web-developer",
+      "floor": 7,
+      "createdAt": "2026-12-30T19:16:32.793Z"
+    },
+    {
+      "id": "emp-016",
+      "name": "Web developer 2",
+      "department": "engineering",
+      "designation": "web-developer",
+      "floor": 7,
+      "createdAt": "2026-12-30T19:16:33.014Z"
+    },
+    {
+      "id": "emp-017",
+      "name": "Film head",
+      "department": "design",
+      "designation": "design-reviewer",
+      "floor": 8,
+      "createdAt": "2026-12-30T19:16:33.134Z"
+    },
+    {
+      "id": "emp-018",
+      "name": "Motion designer",
+      "department": "design",
+      "designation": "motion",
+      "floor": 8,
+      "createdAt": "2026-12-30T19:16:33.261Z"
+    },
+    {
+      "id": "emp-019",
+      "name": "Voice and sound",
+      "department": "design",
+      "designation": "motion",
+      "floor": 8,
+      "createdAt": "2026-12-30T19:16:33.379Z"
+    },
+    {
+      "id": "emp-020",
+      "name": "QA",
+      "department": "engineering",
+      "designation": "qa-analyst-and-tester",
+      "floor": 7,
+      "createdAt": "2026-12-30T19:16:33.509Z"
+    },
+    {
+      "id": "emp-021",
+      "name": "Manager",
+      "department": "executive",
+      "designation": "delivery-manager",
+      "floor": 1,
+      "createdAt": "2026-12-30T19:20:54.581Z"
+    },
+    {
+      "id": "emp-022",
+      "name": "Librarian",
+      "department": "administration-front-office",
+      "designation": "document-management-specialist",
+      "floor": 14,
+      "createdAt": "2026-12-30T19:20:54.601Z"
+    },
+    {
+      "id": "emp-023",
+      "name": "Continuity",
+      "department": "operations",
+      "designation": "session-continuity-coordinator",
+      "floor": 11,
+      "createdAt": "2026-12-30T19:20:54.623Z"
+    },
+    {
+      "id": "emp-024",
+      "name": "Prompts and evals",
+      "department": "engineering",
+      "designation": "prompt-and-evals-engineer",
+      "floor": 7,
+      "createdAt": "2026-12-30T19:20:54.653Z"
+    }
+  ]
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useCallback, useMemo, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useParams, usePathname, useSearchParams } from 'next/navigation'
 import { AnimatePresence } from 'framer-motion'
 import AgentDetail, { TABS, type Tab } from '@/components/agent/AgentDetail'
@@ -9,7 +9,10 @@ import DrillBar from '@/components/drill/DrillBar'
 import ProjectView from '@/components/drill/ProjectView'
 import { deptHref } from '@/components/drill/summary'
 import { useBoardData, useMotionPaused, useStartAtTop } from '@/components/drill/useBoardData'
+import { useRunById } from '@/components/shell/useRunById'
 import { UNASSIGNED_NAME } from '@/lib/board'
+import { stampOf } from '@/lib/format'
+import { missingFor } from '@/lib/late'
 import { useNow } from '@/lib/useSnapshot'
 
 // /board/<dept>/<runId>: one project's people, seen from a department.
@@ -29,7 +32,12 @@ function ProjectPageInner() {
   const now = useNow()
   const [motionPaused] = useMotionPaused()
 
-  const run = data.snap.runs.find((r) => r.runId === runId) ?? null
+  // A snapshot can come without this project, when its file could not be read. The last copy
+  // stays, so an open panel and what he is typing in it stay too, and the page says so.
+  const run = useRunById(data.snap.runs, runId)
+  const missed = !!run && !data.snap.runs.includes(run)
+  const readAt = useRef<string | null>(null)
+  useEffect(() => { if (run && !missed) readAt.current = data.snap.at }, [run, missed, data.snap.at])
   const runs = useMemo(() => (run ? [run] : []), [run])
   // The one motion slot, over this page's cards only. Paused honours the bar.
   const { active } = useMotionSlot(runs, motionPaused)
@@ -53,6 +61,12 @@ function ProjectPageInner() {
     ? UNASSIGNED_NAME
     : data.company?.departments.find((d) => d.id === deptId)?.name ?? deptId
   const projectName = run?.project || runId
+  const missing = missed ? missingFor(readAt.current, now) : null
+  const notRefreshed = missing
+    ? <><strong>{projectName}</strong> has not been found for {missing}, so it may have been removed. You are seeing it as it was at {stampOf(readAt.current)} on {dayOf(readAt.current)}. The page keeps trying.</>
+    : missed
+    ? <><strong>{projectName}</strong> could not be refreshed just now. You are seeing it as it was at {stampOf(readAt.current)}. The page keeps trying.</>
+    : null
 
   return (
     <div className="drill-page">
@@ -76,6 +90,11 @@ function ProjectPageInner() {
           </p>
         ) : null}
       </div>
+      {/* Always here, so a screen reader hears the sentence arrive. An open panel shows it to the
+          eye instead, because on a phone the panel covers this page. */}
+      <div role="status" className={!notRefreshed ? undefined : agent ? 'sr-only' : 'not-refreshed'} data-testid={notRefreshed ? 'not-refreshed' : undefined}>
+        {notRefreshed}
+      </div>
       <AnimatePresence>
         {run && agent ? (
           <AgentDetail
@@ -85,12 +104,15 @@ function ProjectPageInner() {
             now={now}
             initialTab={tab}
             onClose={close}
+            notice={notRefreshed}
           />
         ) : null}
       </AnimatePresence>
     </div>
   )
 }
+
+const dayOf = (at: string | null) => (at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : 'a day nobody wrote down')
 
 export default function ProjectPage() {
   return (

@@ -35,10 +35,10 @@ after(() => {
 })
 
 const ROSTER = [
-  { id: 'commander', name: 'Commander', role: 'commander', title: 'Commander', model: 'opus', reportsTo: null, skills: [] },
-  { id: 'th-test', name: 'Test head', role: 'tech-head', title: 'Verifier', model: 'opus', reportsTo: 'commander', skills: ['code-review-and-quality'] },
-  { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
-  { id: 'staff-b', name: 'Staff B', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
+  { id: 'commander', name: 'Commander', role: 'commander', department: 'executive', designation: 'chief-of-staff', title: 'Commander', model: 'opus', reportsTo: null, skills: [] },
+  { id: 'th-test', name: 'Test head', role: 'tech-head', designation: 'architect', title: 'Verifier', model: 'opus', reportsTo: 'commander', skills: ['code-review-and-quality'] },
+  { id: 'staff-a', name: 'Staff A', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
+  { id: 'staff-b', name: 'Staff B', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
 ]
 const newRun = (s = sb) => s.newRun({ agents: ROSTER })
 const file = (runId, f, s = sb) => path.join(s.root, 'runs', runId, f)
@@ -71,6 +71,7 @@ function editStore(runId, f, fn) {
 
 test('done: a run with nothing open from Rafiul still closes with --msg (an answered order and an open agent-to-agent question do not block)', () => {
   const runId = newRun()
+  sb.run('task', '--run', runId, '--id', 't1', '--state', 'done')   // row 6: a task in todo is owed too
   const id = rafiulSays(runId, { minutesAgo: 30 })
   editStore(runId, 'messages.json', st => { const m = st.items.find(x => x.id === id); Object.assign(m, { answer: 'done', answeredAt: ago(1), repliedBy: 'staff-a', state: 'answered' }) })
   assert.equal(sb.run('msg', '--run', runId, '--from', 'th-test', '--to', 'staff-a', '--question', 'Did the tests pass?').code, 0)
@@ -130,10 +131,7 @@ test('done --leave-open with no reason is refused', () => {
   assert.notEqual(army(runId).phase, 'done')
 })
 
-test('phase done is not a way round the guard: allowed when nothing is open, refused while an item from Rafiul is open', () => {
-  const clear = newRun()
-  assert.equal(sb.run('phase', 'done', '--run', clear).code, 0)
-  assert.equal(army(clear).phase, 'done')
+test('phase done is not a way round the guard: refused while an item from Rafiul is open, and names it', () => {
   const runId = newRun()
   const id = rafiulSays(runId, { minutesAgo: 12 })
   const r = sb.run('phase', 'done', '--run', runId)
@@ -204,11 +202,11 @@ test('answers: msg --answers is refused for a sender the item is not addressed t
   assert.equal(messages(runId).find(x => x.id === id).answer, 'A answers.')
 })
 
-test('answers: a new msg to an agent that has an open question for the sender points at --answers on stderr', () => {
+test('answers: a new msg to an agent that has an open question for the sender is refused, naming --answers (row 32)', () => {
   const runId = newRun()
   const id = sb.run('msg', '--run', runId, '--from', 'th-test', '--to', 'staff-a', '--question', 'Is it done?').out.trim()
   const r = sb.run('msg', '--run', runId, '--from', 'staff-a', '--to', 'th-test', '--question', 'Answer to your question: yes.')
-  assert.equal(r.code, 0, r.err)
+  assert.equal(r.code, 1, r.err)
   assert.match(r.err, new RegExp(`--answers ${id}`))
 })
 
@@ -571,9 +569,9 @@ function plantAgent(runId, id, extra = {}) {
   editArmy(runId, a => { a.agents.push({ id, name: 'Planted', role: 'tech-head', reportsTo: 'commander', state: 'idle', reports: [], counts: { done: 0, failed: 0 }, ...extra }) })
 }
 
-test('P1/P2: ordinary hire ids still work, including one that merely contains the word', () => {
+test('P1/P2: ordinary hire ids still work', () => {
   const runId = newRun()
-  for (const id of ['staff-c', 'th-ux2', 'rafiul-helper', 'qa-r5']) {
+  for (const id of ['staff-c', 'th-ux2', 'rafi-helper', 'qa-r5']) {
     // --over-ceiling: this shared sandbox holds many runs with fresh holds; the ceiling is not what is tested here.
     const r = sb.run('hire', '--run', runId, '--id', id, '--role', 'staff', '--department', 'engineering', '--reports-to', 'th-test', '--over-ceiling')
     assert.equal(r.code, 0, `${id}: ${r.err}`)
@@ -582,7 +580,7 @@ test('P1/P2: ordinary hire ids still work, including one that merely contains th
 
 test('P1/P2: hire refuses an id that is Rafiul or a human name in any spelling, an id with invisible characters, and an id that is not already in normal form', () => {
   const runId = newRun()
-  for (const id of ['rafiul', 'Rafiul', 'RAFIUL', 'owner', 'rafiul ', `rafiul${ZW}`, `ra${ZW}fiul`, 'ｒａｆｉｕｌ', `staff${'\u200d'}-x`, 'Staff-C']) {
+  for (const id of ['rafiul', 'rafiul-helper', 'Rafiul', 'RAFIUL', 'owner', 'rafiul ', `rafiul${ZW}`, `ra${ZW}fiul`, 'ｒａｆｉｕｌ', `staff${'\u200d'}-x`, 'Staff-C']) {
     const r = sb.run('hire', '--run', runId, '--id', id, '--role', 'staff', '--department', 'engineering', '--reports-to', 'th-test', '--over-ceiling')
     assert.equal(r.code, 1, `${JSON.stringify(id)} must be refused:\n${r.out}`)
     assert.match(r.err, /id .* is refused/)
@@ -593,7 +591,7 @@ test('P1/P2: hire refuses an id that is Rafiul or a human name in any spelling, 
 test('P1/P2: plan --file goes through the same id rule', () => {
   const s = sandbox()
   try {
-    assert.throws(() => s.newRun({ agents: [...ROSTER, { id: `Rafiul${ZW}`, name: 'R', role: 'staff', model: 'opus', reportsTo: 'th-test', skills: [] }] }), /refused/)
+    assert.throws(() => s.newRun({ agents: [...ROSTER, { id: `Rafiul${ZW}`, name: 'R', role: 'staff', designation: 'software-developer', model: 'opus', reportsTo: 'th-test', skills: [] }] }), /refused/)
   } finally { s.cleanup() }
 })
 
@@ -624,7 +622,7 @@ test('P1: verdict --by and reply --agent refuse a human id on file; the real hea
   assert.equal(sb.run('reply', '--run', runId, '--agent', 'staff-a', '--id', m, '--answer', 'Green.').code, 0)
 })
 
-test('P2: answer --by, meeting --called-by and hire --assigned-by refuse a zero-width look-alike; plain rafiul on --assigned-by still records him', () => {
+test('P2: answer --by, meeting --called-by and hire --assigned-by refuse a zero-width look-alike; and so is plain rafiul on --assigned-by', () => {
   const runId = newRun()
   const ask = sb.run('ask', '--run', runId, '--agent', 'staff-a', '--question', 'Which colour?', '--options', 'Blue|Red').out.trim()
   let r = sb.run('answer', '--run', runId, '--id', ask, '--answer', 'Blue', '--by', `rafiul${ZW}`)
@@ -635,8 +633,8 @@ test('P2: answer --by, meeting --called-by and hire --assigned-by refuse a zero-
   r = sb.run('hire', '--run', runId, '--id', 'staff-y', '--role', 'staff', '--department', 'engineering', '--assigned-by', `Rafiul${ZW}`, '--over-ceiling')
   assert.equal(r.code, 1); assert.match(r.err, /--assigned-by/)
   r = sb.run('hire', '--run', runId, '--id', 'staff-x', '--role', 'staff', '--department', 'engineering', '--assigned-by', 'rafiul', '--over-ceiling')
-  assert.equal(r.code, 0, r.err)
-  assert.equal(agentOf(runId, 'staff-x').assignedBy, 'rafiul')
+  assert.equal(r.code, 1); assert.match(r.err, /nothing on the CLI ever acts as Rafiul/)   // s-ids: from a shell nothing shows it was him
+  assert.equal(agentOf(runId, 'staff-x'), undefined)
   r = sb.run('meeting', '--run', runId, '--called-by', 'th-test', '--about', 'Sync', '--with', 'staff-a')
   assert.equal(r.code, 0, r.err)
   const mt = army(runId).meetings.at(-1).id
@@ -663,6 +661,7 @@ test('P12: done is refused for items from Rafiul spelled differently, or with a 
 
 test('P12: done is allowed when Rafiul\'s items carry an answered marker in any spelling, as reply writes it', () => {
   const runId = newRun()
+  sb.run('task', '--run', runId, '--id', 't1', '--state', 'done')   // row 6: a task in todo is owed too
   rafiulSays(runId, { extra: { state: 'Answered' } })
   rafiulSays(runId, { extra: { state: 'closed' } })
   rafiulSays(runId, { extra: { state: null, answeredAt: ago(1), answer: 'done' } })
@@ -728,7 +727,7 @@ const LOOKALIKES = [CYR, GRK, MIX]
 
 test('round 2: ordinary ASCII ids still hire and still act on every identity flag', () => {
   const runId = newRun()
-  for (const id of ['staff-c', 'qa-x', 'rafiul-helper', '9lives']) {
+  for (const id of ['staff-c', 'qa-x', 'rafi-helper', '9lives']) {
     const r = sb.run('hire', '--run', runId, '--id', id, '--role', 'staff', '--department', 'engineering', '--reports-to', 'th-test', '--over-ceiling')
     assert.equal(r.code, 0, `${id}: ${r.err}`)
   }
@@ -747,7 +746,7 @@ test('round 2: hire and plan --file refuse a Cyrillic, a Greek and a mixed-scrip
   assert.equal(army(runId).agents.length, ROSTER.length, 'nobody was hired')
   const s = sandbox()
   try {
-    assert.throws(() => s.newRun({ agents: [...ROSTER, { id: CYR, name: 'R', role: 'staff', model: 'opus', reportsTo: 'th-test', skills: [] }] }), /refused/)
+    assert.throws(() => s.newRun({ agents: [...ROSTER, { id: CYR, name: 'R', role: 'staff', designation: 'software-developer', model: 'opus', reportsTo: 'th-test', skills: [] }] }), /refused/)
   } finally { s.cleanup() }
 })
 

@@ -1,0 +1,31 @@
+/* "Add someone under this person" in the person panel (AddUnder.tsx). Tokens only. */
+.addu { padding: 12px 16px; border-bottom: 1px solid var(--nx-line); }
+.addu p { margin: 0; }
+.addu-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.addu-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.addu-title { margin: 0; font-size: var(--nx-fs-body); line-height: 22px; font-weight: 600; color: var(--nx-ink); overflow-wrap: anywhere; }
+.addu-grid { display: grid; gap: 12px; min-width: 0; }
+.addu-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.addu-label { font-size: var(--nx-fs-ui); color: var(--nx-muted); }
+.addu-field select, .addu-field input, .addu-field textarea {
+  width: 100%; min-width: 0; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--nx-muted); border-radius: var(--nx-radius-btn);
+  background: var(--nx-surface); color: var(--nx-ink);
+  font: inherit; font-size: var(--nx-fs-body-sm);
+}
+.addu-field textarea { padding: 10px 12px; line-height: 22px; resize: vertical; }
+.addu-field select:focus-visible, .addu-field input:focus-visible, .addu-field textarea:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.addu-why { font-size: var(--nx-fs-ui); line-height: 18px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.addu-warn, .addu-refused {
+  display: flex; gap: 8px; padding: 12px; border-radius: var(--nx-radius-btn);
+  background: var(--nx-surface); box-shadow: var(--nx-shadow-ring), inset 3px 0 0 var(--nx-warn);
+  color: var(--nx-ink); font-size: var(--nx-fs-body-sm); line-height: 21px; overflow-wrap: anywhere;
+}
+.addu-warn svg { flex: none; margin-top: 3px; color: var(--nx-warn); }
+.addu-warn > div { min-width: 0; }
+.addu-refused { flex-direction: column; box-shadow: var(--nx-shadow-ring), inset 3px 0 0 var(--nx-fail); }
+.addu-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.addu-actions .btn { height: auto; min-height: 44px; padding: 8px 16px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.addu-go { flex: 1 1 200px; }
+.addu-actions .addu-go { text-align: center; }
+@media (max-width: 640px) { .addu-field select, .addu-field input, .addu-field textarea { font-size: 16px; } }   /* below 16px a phone zooms the page in */

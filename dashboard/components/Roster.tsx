@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion'
 import type { Agent, Run } from '@/lib/types'
 import { isStaleAgent, since, timeLeft } from '@/lib/format'
+import { clipReason, notStarted, notStartedReason, NOT_STARTED } from '@/lib/started'
 import Unit from '@/components/Unit'
 
 export default function Roster({
@@ -46,6 +47,7 @@ export default function Roster({
                 <Row
                   key={agent.id}
                   agent={agent}
+                  run={run!}
                   boss={agent.reportsTo ? byId.get(agent.reportsTo) : undefined}
                   now={now}
                   onAsk={onAsk}
@@ -61,17 +63,20 @@ export default function Roster({
 
 function Row({
   agent,
+  run,
   boss,
   now,
   onAsk,
 }: {
   agent: Agent
+  run: Run
   boss: Agent | undefined
   now: number
   onAsk: (agentId: string) => void
 }) {
   const stale = isStaleAgent(agent, now)
   const left = timeLeft(agent.etaAt, now)
+  const reason = notStartedReason(run, agent)
 
   return (
     <motion.tr layout className={agent.state === 'waiting' ? 'is-waiting' : undefined}>
@@ -88,7 +93,13 @@ function Row({
       </td>
 
       <td className="cell-task">
-        {agent.task || <span className="muted">Waiting for an assignment</span>}
+        {notStarted(run, agent) ? (
+          <>
+            {NOT_STARTED}
+            {reason ? <span className="cell-note">Reason given: {clipReason(reason)}</span> : null}
+            {agent.task ? <span className="cell-note">Written down for them: {agent.task}</span> : null}
+          </>
+        ) : agent.task || <span className="muted">Waiting for an assignment</span>}
         {agent.note ? <span className="cell-note">{agent.note}</span> : null}
       </td>
 

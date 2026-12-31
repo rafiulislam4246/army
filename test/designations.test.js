@@ -95,7 +95,7 @@ test('#28 the index matches the ROLE.md files on disk, both ways', () => {
   const company = readJson(path.join(REPO, 'company.json'))
   const byName = new Map(company.departments.map(d => [d.name, d.id]))
   const onDisk = roleFiles(path.join(REPO, 'roles'))
-  assert.ok(onDisk.length >= 40, `expected the ~42 ROLE.md files, found ${onDisk.length}`)
+  assert.equal(onDisk.length, 96, `expected a ROLE.md for every hireable designation, found ${onDisk.length}`)
 
   const fromFiles = new Set(onDisk.map(r => {
     const id = byName.get(r.deptName)
@@ -131,6 +131,7 @@ test('#28 company --in prints what company.json says, not the catalogue', () => 
   const c = sb.company()
   const eng = c.departments.find(d => d.id === 'engineering')
   eng.designations = [{ slug: 'zz-sentinel-designation', name: 'Sentinel', scale: 'LB', role: false }]
+  c.employees = []   // the people line names their designations too
   sb.writeCompany(c)
   const r = sb.cli('company', '--in', 'engineering')
   assert.equal(r.code, 0, r.err)

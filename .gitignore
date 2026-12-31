@@ -12,10 +12,26 @@ runs/*-throwaway/
 # Build output
 dashboard/tsconfig.tsbuildinfo
 
-# Scratch dashboards (scripts/scratch-dev.mjs) keep their own build + tsconfig
+# Scratch dashboards (dashboard/scripts/scratch-dev.mjs) keep their own build + tsconfig
 dashboard/.next-scratch-*/
 dashboard/.tsconfig.scratch-*.json
 
-# Runs are your own data, not the system. run:new creates this.
+# Conversations between Rafiul and his agents stay on this laptop (commander, 31 Dec; he can reverse it)
+threads/
+
+# ---- This repo is PUBLIC and is the SYSTEM only (Rafiul, 31 Dec 2026) ----
+# "kono project jabe nh, amon bhabe push jeno j kaw j kono device use korte pare"
+# Anyone can clone this and run their own army. No project of his ships with it:
+# run records hold real client material (a client's Google Ads account id, an
+# ads-system audit, a BD ISP pitch, an OMH client film) and his own work besides.
+# Runs are created locally by `army.mjs run:new`; the folder ships empty.
 runs/*
 !runs/.gitkeep
+runs-briefs/
+
+# His own request ledger: his words, his asks. Stays on his machines.
+docs/RAFIUL-REQUESTS.md
+
+# Checksum dumps from a verification step, not part of the system
+after-build.txt
+after-hold.txt

@@ -28,11 +28,11 @@ after(() => {
 })
 
 const ROSTER = [
-  { id: 'commander', name: 'Commander', role: 'commander', title: 'Commander', model: 'opus', reportsTo: null, skills: [] },
-  { id: 'mgr', name: 'Manager', role: 'manager', title: 'Manager', model: 'opus', reportsTo: 'commander', skills: [] },
-  { id: 'th-test', name: 'Test head', role: 'tech-head', title: 'Verifier', model: 'opus', reportsTo: 'mgr', skills: ['code-review-and-quality'] },
-  { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
-  { id: 'staff-b', name: 'Staff B', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
+  { id: 'commander', name: 'Commander', role: 'commander', department: 'executive', designation: 'chief-of-staff', title: 'Commander', model: 'opus', reportsTo: null, skills: [] },
+  { id: 'mgr', name: 'Manager', role: 'manager', department: 'executive', designation: 'delivery-manager', title: 'Manager', model: 'opus', reportsTo: 'commander', skills: [] },
+  { id: 'th-test', name: 'Test head', role: 'tech-head', designation: 'architect', title: 'Verifier', model: 'opus', reportsTo: 'mgr', skills: ['code-review-and-quality'] },
+  { id: 'staff-a', name: 'Staff A', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
+  { id: 'staff-b', name: 'Staff B', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'th-test', skills: ['test-driven-development'] },
 ]
 const R = ROSTER.map(x => x.id)
 const newRun = () => {
@@ -72,6 +72,7 @@ const owed = (runId, ...extra) => {
 
 test('B6: a run that owes nothing says so, in text and in JSON', () => {
   const runId = newRun()
+  sb.run('task', '--run', runId, '--id', 't1', '--state', 'done')   // row 6: a task in todo is owed too
   const t = sb.run('obligations', '--run', runId)
   assert.equal(t.code, 0, t.err)
   assert.match(t.out, /Nothing is owed/)
@@ -117,6 +118,7 @@ test('B6: a routine ask is owed by the head above the asker; a ruled report and 
 
 test('B6: liveness is alive inside the window, stale outside it, gone once the agent finished or the run closed', () => {
   const runId = newRun()
+  sb.run('task', '--run', runId, '--id', 't1', '--state', 'done')   // row 6: a task in todo is owed too
   report(runId, 'staff-a')
   report(runId, 'th-test')   // owed by mgr
   report(runId, 'mgr')       // owed by commander
@@ -141,6 +143,7 @@ test('B6: --agent shows only what that agent owes', () => {
 
 test('B6: done with nothing owed still closes (legitimate use)', () => {
   const runId = newRun()
+  sb.run('task', '--run', runId, '--id', 't1', '--state', 'done')   // row 6: a task in todo is owed too
   report(runId)
   assert.equal(sb.run('verdict', '--run', runId, '--agent', 'staff-a', '--verdict', 'accepted', '--by', 'th-test', '--evidence', 'my rerun -> 5 pass').code, 0)
   const r = sb.run('done', '--run', runId, '--msg', 'Office closed.')
@@ -164,6 +167,7 @@ test('B6: done reads the obligations: an unruled report, a task in doing or an o
 
 test('B6: done --leave-open records every obligation it left open on army.closing', () => {
   const runId = newRun()
+  sb.run('task', '--run', runId, '--id', 't1', '--state', 'done')   // row 6: a task in todo is owed too
   const rep = report(runId)
   const ord = rafiulSays(runId, { to: 'staff-b' })
   const r = sb.run('done', '--run', runId, '--msg', 'Office closed.', '--leave-open', 'Carried to run 6 by Rafiul')
@@ -482,6 +486,7 @@ test('B5: the supervisor flags a broken hold, and escalates it to the commander 
 
 test('B6 (allowed): done still closes over an approval only Rafiul can answer, and records it; a routine ask an agent owes still refuses', () => {
   const runId = newRun()
+  sb.run('task', '--run', runId, '--id', 't1', '--state', 'done')   // row 6: a task in todo is owed too
   const appr = sb.run('ask', '--run', runId, '--agent', 'staff-a', '--question', 'Deploy the dashboard to Vercel?', '--tags', 'deploy').out.trim()
   const clear = sb.run('done', '--run', runId, '--msg', 'Office closed. The deploy waits for Rafiul.')
   assert.equal(clear.code, 0, clear.err)

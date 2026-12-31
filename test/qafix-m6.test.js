@@ -26,8 +26,8 @@ before(() => {
   fs.copyFileSync(path.join(REPO, 'mcp', 'server.mjs'), path.join(sb.root, 'mcp', 'server.mjs'))
   runId = sb.newRun({
     agents: [
-      { id: 'mgr', name: 'Manager', role: 'manager', title: 'Manager', model: 'opus', reportsTo: null, skills: ['myarmy'] },
-      { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', model: 'opus', reportsTo: 'mgr', skills: ['test-driven-development'] },
+      { id: 'mgr', name: 'Manager', role: 'manager', department: 'executive', designation: 'delivery-manager', title: 'Manager', model: 'opus', reportsTo: null, skills: ['myarmy'] },
+      { id: 'staff-a', name: 'Staff A', role: 'staff', designation: 'software-developer', title: 'Builder', model: 'opus', reportsTo: 'mgr', skills: ['test-driven-development'] },
     ],
   })
 })

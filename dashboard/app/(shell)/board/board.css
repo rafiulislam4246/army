@@ -165,6 +165,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .bcard-status.is-changing { animation: none; } }
 
+.bcard-why { grid-area: num; font-size: 13px; line-height: 18px; color: var(--nx-muted); overflow-wrap: anywhere; }
 .bcard-num { grid-area: num; font-family: var(--mono); font-size: 12px; color: var(--nx-ink-45); }
 
 /* ---------------------------------------------------------------- empty depts */

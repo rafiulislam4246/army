@@ -53,11 +53,17 @@ import { ceoSpot } from '@/lib/office/layout'
 import OfficeFullscreenButton, { OFFICE_FS_EVENT, takePendingFullscreen } from './FullscreenButton'
 import { pauseControl } from '@/lib/office/pause'
 import { placeLabels, type LabelMode } from '@/lib/office/labels'
+import { bubblesFor, withRulingWords } from '@/lib/office/bubbles'
+import { reportsPerHead } from '@/lib/reports'
+import { clipReason, notStarted, notStartedReason, NOT_STARTED } from '@/lib/started'
+import WaitingReports from '@/components/agent/WaitingReports'
+import LateAnswers from '@/components/LateAnswers'
 import { meetingMembers, roomTrips, roomViews, type RoomView } from '@/lib/office/rooms'
 import { useReducedMotion } from '@/lib/useSnapshot'
 import { useMotionSlot } from '@/components/board/useMotionSlot'
 import AgentDetail from '@/components/agent/AgentDetail'
 import { useBrandColours } from './brand'
+import BubblePicker, { useBubblesShown } from './BubblePicker'
 import { labelAnchors, stateWord, tripFeedWord } from './People'
 import { POSE_WORD } from '@/components/character/pose'   // r3-life: the board's state words
 import { fitIso, orthoProjector, escapeStep, nativeExitStep, CAMERA_ROOM_LABEL, type CameraRoomId } from './camera'
@@ -255,12 +261,17 @@ export default function OfficeView({
   }, [enterFs, leaveFs])
   const meeting = useMemo(() => meetingMembers(run), [run])
   // qa-r3 LF12: rooms follow where each person is now (the frame), not only the state file
-  const rooms = useMemo(() => (floor ? roomViews(floor, run, company, POSE_WORD, frame.agents) : []), [floor, run, company, frame.agents])
+  const unstarted = useMemo(() => new Set((run.agents ?? []).filter((a) => notStarted(run, a)).map((a) => a.id)), [run])
+  // Somebody nobody has started sits at their desk as before, but no room calls them free. Only
+  // the word for their state gives way: "left for the day" and "in the meeting" stay.
+  const rooms = useMemo(() => (floor ? roomViews(floor, run, company, POSE_WORD, frame.agents).map((r) => ({
+    ...r, occupants: r.occupants.map((o) => (unstarted.has(o.id) && o.word === POSE_WORD.seated ? { ...o, word: NOT_STARTED } : o)),
+  })) : []), [floor, run, company, frame.agents, unstarted])
 
   const slot = useMotionSlot([run], still || !!frame.active)
   const flash = slot.active && slot.active.startsWith(`${run.runId}:`) ? slot.active.slice(run.runId.length + 1) : null
 
-  const pending = useMemo(() => pendingReports(run.agents ?? []), [run.agents])
+  const pending = useMemo(() => reportsPerHead(run), [run])
   const colours = useBrandColours()
 
   const stageRef = useRef<HTMLDivElement>(null)
@@ -281,8 +292,17 @@ export default function OfficeView({
   // Narrow screens: the floor is too small for 14 bubbles, so only the walker's bubble,
   // the lamp and the clock are drawn on it; the list below carries every state word.
   const compact = !!box && box.w < 640
-  const allAnchors = useMemo(() => (floor ? labelAnchors(floor, frame, meeting) : []), [floor, frame, meeting])
-  const anchors = useMemo(() => allAnchors.filter((l) => !compact || l.kind !== 'desk'), [allAnchors, compact])
+  const allAnchors = useMemo(
+    () => (floor ? withRulingWords(labelAnchors(floor, frame, meeting, unstarted), frame.agents, (id) => run.agents.find((a) => a.id === id)?.name || id) : []),
+    [floor, frame, meeting, run.agents, unstarted],
+  )
+  // Whose bubble shows is his choice (BubblePicker). A bubble left out is not rendered at
+  // all, so relayout() never gives it room; the person stays an obstacle through allAnchors.
+  const [shown, setShown] = useBubblesShown()
+  const anchors = useMemo(
+    () => bubblesFor(shown, allAnchors.filter((l) => !compact || l.kind !== 'desk'), frame.agents),
+    [allAnchors, compact, shown, frame.agents],
+  )
   // Where the people are, as world boxes: no label may cover one (labels.ts obstacles).
   // Taken from the same anchors the bubbles use, so a person and their bubble agree.
   const bodies = useMemo(() => allAnchors.filter((a) => a.pose !== 'away' && a.y >= 1.3).map((a) => ({
@@ -315,7 +335,7 @@ export default function OfficeView({
     const W = sz.w, H = sz.h
     window.__officeBodies = bodiesRef.current
     const sr = stage.getBoundingClientRect()
-    // people, then the controls over the stage (Back, the full-screen bar, the drawer button)
+    // people, then the controls over the stage (Back, the full-screen bar, the drawer button, the names control)
     const obstacles = bodiesRef.current.map((b) => {
       let l = Infinity, t = Infinity, r = -Infinity, btm = -Infinity
       for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) for (const z of [b.z0, b.z1]) {
@@ -324,7 +344,7 @@ export default function OfficeView({
       }
       return { l, t, r, b: btm }
     })
-    for (const el of Array.from(stage.ownerDocument.querySelectorAll<HTMLElement>('.ofc-camback, .ofc-fsbar, .drw-open'))) {
+    for (const el of Array.from(stage.ownerDocument.querySelectorAll<HTMLElement>('.ofc-camback, .ofc-fsbar, .drw-open, .ofc-names'))) {
       const q = el.getBoundingClientRect()
       if (q.width && q.height) obstacles.push({ l: q.left - sr.left - 4, t: q.top - sr.top - 4, r: q.right - sr.left + 4, b: q.bottom - sr.top + 4 })
     }
@@ -407,13 +427,15 @@ export default function OfficeView({
           ) : null}
         </div>
       </header>
+      <LateAnswers runs={runs ?? [run]} />
 
       <div className="ofc-body">
+        <div className="ofc-floorside">
         <div
           className="ofc-stage"
           ref={stageRef}
           role="img"
-          aria-label={`Office floor: ${floor?.headcount ?? 0} desks. ${people.map((a) => `${a.name} ${stateWord(frame.agents[a.id])}`).join(', ')}.`}
+          aria-label={`Office floor: ${floor?.headcount ?? 0} desks. ${people.map((a) => `${a.name} ${stateWord(frame.agents[a.id], unstarted.has(a.id))}`).join(', ')}.`}
         >
           {floor && colours ? (
             <OfficeCanvas floor={floor} frame={frame} colours={colours} pending={pending} onOpen={openAgent} meeting={meeting}
@@ -536,21 +558,26 @@ export default function OfficeView({
             </div>
           ) : null}
         </div>
+        <BubblePicker shown={shown} onChoose={setShown} />
+        </div>
 
         <aside className="ofc-side">
           <h2 className="ofc-h">On this floor</h2>
           <ul className="ofc-people">
             {people.map((a) => {
               const f = frame.agents[a.id]
+              const reason = notStartedReason(run, a)
               return (
                 <li key={a.id}>
                   <button type="button" className="ofc-person" onClick={() => openAgent(a.id)} title={`${a.name} · ${run.project}`}>
                     <span className="ofc-person-name">{a.name}</span>
                     <span className={`ofc-state ofc-state-${f?.pose ?? 'seated'}`}>
-                      {f?.at === 'walking' ? walkWord(f.trip?.kind) : f?.at === 'ceo' ? 'waiting for you in the CEO room' : f?.at === 'meeting' ? 'in the meeting room' : f?.at === 'head' ? 'at the head\'s desk with a report' : stateWord(f)}
+                      {f?.at === 'walking' ? walkWord(f.trip?.kind) : f?.at === 'ceo' ? 'waiting for you in the CEO room' : f?.at === 'meeting' ? 'in the meeting room' : f?.at === 'head' ? `at the head's desk with ${f.reportsWith.length > 1 ? 'reports' : 'a report'}` : stateWord(f, unstarted.has(a.id))}
                     </span>
+                    {reason ? <span className="ofc-person-why">Reason given: {clipReason(reason)}</span> : null}
                     <span className="ofc-person-task">{a.task || a.title}</span>
                   </button>
+                  <div className="ofc-person-reports"><WaitingReports run={run} agent={a} /></div>
                 </li>
               )
             })}
@@ -605,15 +632,6 @@ const SEEN = new Map<string, Map<string, number>>()
 
 function evKey(ev: ArmyEvent): string {
   return `${ev.at}|${ev.kind}|${ev.agent ?? ''}|${(ev.msg ?? '').slice(0, 60)}`
-}
-
-function pendingReports(agents: Agent[]): Record<string, number> {
-  const out: Record<string, number> = {}
-  for (const a of agents) {
-    const last = a.reports?.[a.reports.length - 1]
-    if (last && last.verdict === 'submitted' && last.to) out[last.to] = (out[last.to] ?? 0) + 1
-  }
-  return out
 }
 
 const FEED_KINDS = new Set(['report', 'verdict', 'hire', 'ask', 'answer', 'status', 'msg', 'reply', 'meeting', 'meeting:close'])

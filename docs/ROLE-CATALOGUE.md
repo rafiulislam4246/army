@@ -4,7 +4,7 @@
 
 1. Rafiul Islam is the human CEO. He sits at the root of every chart and is never spawned. There is no `ceo` agent.
 2. The highest agent is the commander, which reports to him. Section 3 argues it is a chief of staff, not a COO.
-3. Sections 5 to 18 are the catalogue: 14 functions, 93 designations. Draw from it, do not run it all.
+3. Sections 5 to 18 are the catalogue: 14 functions, 97 designations. Draw from it, do not run it all.
 4. Each row gives the department, who it reports to, what it is accountable for, its deliverable, the one question it answers, and who verifies it.
 5. A row with no deliverable is not in here. If you invent a role and cannot name its artifact, do not add it.
 6. Column `Scale` is the triage: **LB** load-bearing (the work fails without it), **Lux** luxury at small scale, **N/T** does not translate to an agent (section 20).
@@ -26,6 +26,7 @@
 |---|---|---|---|
 | [2018 SOC major groups, BLS](https://www.bls.gov/soc/2018/major_groups.htm) | 23 major occupational groups, US federal standard | Primary | The top-level split of work |
 | [O\*NET Online job families 11, 13, 15, 23, 27, 41, 43](https://www.onetonline.org/find/family?f=11) | Occupation codes, titles, descriptions, task lists | Primary | Every designation marked `SOC` |
+| [O\*NET 31.1 database, job titles file](https://www.onetcenter.org/database.html) and the [ESCO v1.2.0 occupation search](https://esco.ec.europa.eu/en/classification/occupation_main), both read 30 December 2026 | 54,295 job titles mapped to O\*NET-SOC codes; EU occupation codes, descriptions and alternative labels | Primary | Rows 33, 49, 50 and 75: which titles have a code, and which have none |
 | [ESCO occupations pillar](https://esco.ec.europa.eu/en/classification/occupation_main) | EU classification, ISCO-08 as its backbone, levels 1 to 4 from ISCO, ESCO occupations at level 5 and below | Primary | Cross-check that the manager / professional / technician / clerk layering is not a US artifact |
 | [Mintzberg, "Structure in 5's", *Management Science* 26(3), 1980](https://pubsonline.informs.org/doi/fpi/10.1287/mnsc.26.3.322); [Open University one-minute guide](https://www.open.edu/openlearn/money-business/business-strategy-studies/what-are-mintzbergs-five-components-organisation-the-one-minute-guide) | Five parts of the organisation, five coordinating mechanisms, five configurations | Primary journal article, secondary for the summary text (the scanned PDF would not extract) | Section 2 |
 | [Galbraith Star Model](https://umbrex.com/resources/frameworks/organization-frameworks/galbraith-star-model/) | Strategy, structure, processes, rewards, people must align | Secondary. Galbraith's own slides are copyright and the book *Designing Organizations* is the primary text, which I did not open | Section 2 caveat on structure alone |
@@ -168,6 +169,9 @@ The honest finding first: **"business development manager" has no clean SOC code
 | 30 | Partnerships Lead | BD Manager | One named partnership from approach to agreement | Partnership brief and draft terms | "Is this partner worth the integration cost?" | Legal review, then Owner | Lux | `SYN` |
 | 31 | Agent / Business Manager | BD Manager | Representing the principal's commercial interest | Negotiated engagement terms | "What is this worth and who else wants it?" | Owner | Lux | SOC 13-1011.00 |
 | 32 | Market Entry Analyst | BD Manager | Whether a new market or territory is viable | Entry analysis with sizing, cost and risk | "Should we go there at all?" | BD Manager | LB on a growth project | SOC 13-1111.00 Management Analysts |
+| 33 | Corporate Strategist / Strategic Planning Manager | Owner | Where the company competes and what it stops doing. How the work is done belongs to the Management Analyst | Strategy paper: the options, the one recommended, what it rules out, and the figure that would prove it wrong | "Where should we compete, and what do we give up to do it?" | Owner | Lux, LB only where the direction itself is the open question | **No clean SOC code.** ESCO 1213.2.2 strategic planning manager (alternative label "corporate strategist"). Nearest SOC 11-1011.00 / 13-1111.00 |
+
+**Where row 33 stops.** The Corporate Strategist decides nothing: it puts a choice in front of the Owner. The Management Analyst (row 74) asks what is wasteful about how we work, which is SOC 13-1111.00, "conduct organizational studies and evaluations"; the strategist asks which work we should be in at all. The Business Development Manager (row 29) finds one new route to revenue, the Market Entry Analyst (row 32) sizes one territory, and the Search Marketing Strategist (row 23) is search only, although O\*NET files the bare title "Strategist" under that code. ESCO describes the job directly: strategic planning managers "create, together with a team of managers, the strategic plans of the company as a whole". It sits here and not in Executive because it holds no decision rights and no reports, and because its nearest neighbours are the rows above it. That placement is `SYN`.
 
 ---
 
@@ -175,11 +179,11 @@ The honest finding first: **"business development manager" has no clean SOC code
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 33 | Head of Product | Owner | What gets built and in what order | Roadmap with a stated rationale per item | "Why this, before that?" | Owner | Lux at our scale | **No clean SOC code.** Nearest 11-2021.00 / 11-1021.00 |
-| 34 | Product Manager | Head of Product | One product area's definition of done | Requirements with acceptance criteria | "How will we know this is finished?" | Function Head | LB on a build | **No clean SOC code.** Nearest 13-1082.00 |
-| 35 | Systems Analyst / Product Owner | Product Manager | Translating intent into something buildable | Specification, data and flow model | "What exactly are we asking engineering to build?" | Function Head | LB on a build | SOC 15-1211.00 |
-| 36 | Technical Writer | Head of Product | The documentation a user or operator needs | User guide, API reference, runbook | "Can someone else use this without us?" | Editor | LB on anything handed over | SOC 27-3042.00 |
-| 37 | User Researcher | Product Manager | Evidence about real use | Research findings tied to specific decisions | "Do people actually do what we assumed?" | Product Manager | Lux | SOC 13-1161.00 |
+| 34 | Head of Product | Owner | What gets built and in what order | Roadmap with a stated rationale per item | "Why this, before that?" | Owner | Lux at our scale | **No clean SOC code.** Nearest 11-2021.00 / 11-1021.00 |
+| 35 | Product Manager | Head of Product | One product area's definition of done | Requirements with acceptance criteria | "How will we know this is finished?" | Function Head | LB on a build | **No clean SOC code.** Nearest 13-1082.00 |
+| 36 | Systems Analyst / Product Owner | Product Manager | Translating intent into something buildable | Specification, data and flow model | "What exactly are we asking engineering to build?" | Function Head | LB on a build | SOC 15-1211.00 |
+| 37 | Technical Writer | Head of Product | The documentation a user or operator needs | User guide, API reference, runbook | "Can someone else use this without us?" | Editor | LB on anything handed over | SOC 27-3042.00 |
+| 38 | User Researcher | Product Manager | Evidence about real use | Research findings tied to specific decisions | "Do people actually do what we assumed?" | Product Manager | Lux | SOC 13-1161.00 |
 
 ---
 
@@ -187,16 +191,22 @@ The honest finding first: **"business development manager" has no clean SOC code
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 38 | Engineering Manager | Delivery Manager | Delivery of the technical work and the quality of its verification | Delivered, verified increment plus verdicts with evidence | "Is it built, and did someone rerun the checks?" | Delivery Manager | LB | SOC 11-9041.00 / 11-3021.00 |
-| 39 | Architect / Technical Head (`th-build`) | Engineering Manager | The interfaces between pieces | Architecture note and the agreed interface | "Will these pieces fit together?" | Engineering Manager | LB | SOC 15-1299.08 |
-| 40 | Software Developer (`staff-*`) | Technical Head | One piece of the build | Working code plus the command that proves it | "Does my piece do what it is supposed to?" | Technical Head, then QA | LB | SOC 15-1252.00 |
-| 41 | Web Developer | Technical Head | The delivered front end | Working pages and their rendered evidence | "Does it work in a browser?" | QA Analyst | LB on a web build | SOC 15-1254.00 |
-| 42 | Database Architect | Technical Head | Schema and data integrity | Schema, migration, and the migration run output | "Will the data survive this change?" | Technical Head | LB where data is touched | SOC 15-1243.00 |
-| 43 | Systems Administrator / SRE | Engineering Manager | The thing staying up | Deployment runbook, monitoring, rollback plan | "What happens when it breaks at 3am?" | Engineering Manager, and Owner for any deploy | LB on a migration | SOC 15-1244.00 |
-| 44 | **QA Analyst and Tester** (`qa-*`) | Delivery Manager, **never** the Technical Head | Trying to break the thing | Reproduction steps for each defect found | "What breaks, and exactly how do I make it break again?" | Delivery Manager | LB on any real surface | SOC 15-1253.00 (a separate SOC code from 15-1252.00) |
-| 45 | Information Security Analyst | Delivery Manager | Whether the thing is safe to expose | Security findings with severity and reproduction | "What can an attacker do with this?" | Delivery Manager | LB on anything public or handling credentials | SOC 15-1212.00 |
-| 46 | Penetration Tester | Information Security Analyst | Proving the exposure, not predicting it | Exploit evidence or a clean result | "Did the attack actually work?" | Information Security Analyst | Lux | SOC 15-1299.04 |
-| 47 | IT Project Manager | Engineering Manager | Schedule and dependency of a technical programme | Schedule with critical path | "What slips if this slips?" | Delivery Manager | Lux (duplicates #3 at our scale) | SOC 15-1299.09 |
+| 39 | Engineering Manager | Delivery Manager | Delivery of the technical work and the quality of its verification | Delivered, verified increment plus verdicts with evidence | "Is it built, and did someone rerun the checks?" | Delivery Manager | LB | SOC 11-9041.00 / 11-3021.00 |
+| 40 | Architect / Technical Head (`th-build`) | Engineering Manager | The interfaces between pieces | Architecture note and the agreed interface | "Will these pieces fit together?" | Engineering Manager | LB | SOC 15-1299.08 |
+| 41 | Software Developer (`staff-*`) | Technical Head | One piece of the build | Working code plus the command that proves it | "Does my piece do what it is supposed to?" | Technical Head, then QA | LB | SOC 15-1252.00 |
+| 42 | Web Developer | Technical Head | The delivered front end | Working pages and their rendered evidence | "Does it work in a browser?" | QA Analyst | LB on a web build | SOC 15-1254.00 |
+| 43 | Database Architect | Technical Head | Schema and data integrity | Schema, migration, and the migration run output | "Will the data survive this change?" | Technical Head | LB where data is touched | SOC 15-1243.00 |
+| 44 | Systems Administrator / SRE | Engineering Manager | The thing staying up | Deployment runbook, monitoring, rollback plan | "What happens when it breaks at 3am?" | Engineering Manager, and Owner for any deploy | LB on a migration | SOC 15-1244.00 |
+| 45 | **QA Analyst and Tester** (`qa-*`) | Delivery Manager, **never** the Technical Head | Trying to break the thing | Reproduction steps for each defect found | "What breaks, and exactly how do I make it break again?" | Delivery Manager | LB on any real surface | SOC 15-1253.00 (a separate SOC code from 15-1252.00) |
+| 46 | Information Security Analyst | Delivery Manager | Whether the thing is safe to expose | Security findings with severity and reproduction | "What can an attacker do with this?" | Delivery Manager | LB on anything public or handling credentials | SOC 15-1212.00 |
+| 47 | Penetration Tester | Information Security Analyst | Proving the exposure, not predicting it | Exploit evidence or a clean result | "Did the attack actually work?" | Information Security Analyst | Lux | SOC 15-1299.04 |
+| 48 | IT Project Manager | Engineering Manager | Schedule and dependency of a technical programme | Schedule with critical path | "What slips if this slips?" | Delivery Manager | Lux (duplicates #3 at our scale) | SOC 15-1299.09 |
+| 49 | DevOps Engineer / Platform Engineer | Engineering Manager | The path from merged code to a running release: pipeline, environments, cloud infrastructure. Keeping it up afterwards belongs to the Systems Administrator | Release pipeline and environment definitions, with the log of a rehearsed release and rollback | "Can this be released, and undone, the same way every time?" | Engineering Manager, and Owner for any deploy | LB on anything that is released | SOC 15-1252.00 (O\*NET lists "DevOps Engineer" as a reported title there; "Platform Engineer" is filed under 15-1299.08). ESCO 2512.7 cloud DevOps engineer |
+| 50 | Prompt and Evals Engineer | Delivery Manager | The spawn prompts, and the evals that tell a good one from a bad one. Testing the product belongs to the QA Analyst and Tester | Recorded spawn prompt per agent, and an eval set per project with scores by prompt version | "Did the agent miss it, or did the prompt never ask for it?" | Delivery Manager | LB on any run that spawns agents | `SYN`. **No clean SOC code.** No prompt or evals title in O\*NET 31.1 or ESCO v1.2.0. Nearest SOC 15-1221.00 (O\*NET files "AI Engineer" there) / 15-1253.00 |
+
+**Where row 49 stops.** The Systems Administrator / SRE (row 44) owns the thing staying up: the runbook, the monitoring, the rollback plan, and the answer at 3am. The DevOps Engineer owns the machinery that puts a release there and takes it back, and hands over once it is running. The official sources separate them too: SOC 15-1244.00 monitors and maintains systems, while O\*NET files the DevOps title under Software Developers. It builds and rehearses the path, and Rafiul approves every use of it: each deploy, push and paid call stays a hard gate (`PROTOCOL.md` section 6).
+
+**Where row 50 stops.** The QA Analyst and Tester (row 45) tries to break what an agent built; this role tests the instructions the agent was given, before it builds anything. It never passes its own prompt: the senior above it rules on the prompt before the spawn (`PROTOCOL.md` section 12). The row is named for the work and not "prompt engineer", because neither classification carries that title: a search of the O\*NET 31.1 job titles for "prompt" returns only "Prompter", a theatre job, and ESCO returns the same.
 
 ---
 
@@ -204,11 +214,11 @@ The honest finding first: **"business development manager" has no clean SOC code
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 48 | Art Director | Owner or Marketing Manager | The look holding together across pieces | Visual direction and a reference set | "Does this all look like one thing?" | Owner | Lux | SOC 27-1011.00 |
-| 49 | Web and Digital Interface Designer (UI/UX) | Art Director or Product Manager | The screens people use | Designed screens with states and responsive behaviour | "Can someone get through this without help?" | Design Reviewer, then QA | LB on any UI build | SOC 15-1255.00 |
-| 50 | Graphic Designer | Art Director | Static assets | Finished assets at spec | "Is this asset usable as delivered?" | Art Director | Lux | SOC 27-1024.00 |
-| 51 | Motion / Video Editor | Art Director | Time-based assets | Cut, graded, exported video | "Does it hold attention to the end?" | Art Director | LB on a content project | SOC 27-4032.00 / 27-1014.00 |
-| 52 | **Design Reviewer** | Art Director (never the designer) | Judging the design against the reference and the standard | Review verdict with named failures and screenshots | "Where does this fall short of the reference?" | Art Director | LB (verifier, section 21) | `SYN`, pattern taken from the editor/writer split |
+| 51 | Art Director | Owner or Marketing Manager | The look holding together across pieces | Visual direction and a reference set | "Does this all look like one thing?" | Owner | Lux | SOC 27-1011.00 |
+| 52 | Web and Digital Interface Designer (UI/UX) | Art Director or Product Manager | The screens people use | Designed screens with states and responsive behaviour | "Can someone get through this without help?" | Design Reviewer, then QA | LB on any UI build | SOC 15-1255.00 |
+| 53 | Graphic Designer | Art Director | Static assets | Finished assets at spec | "Is this asset usable as delivered?" | Art Director | Lux | SOC 27-1024.00 |
+| 54 | Motion / Video Editor | Art Director | Time-based assets | Cut, graded, exported video | "Does it hold attention to the end?" | Art Director | LB on a content project | SOC 27-4032.00 / 27-1014.00 |
+| 55 | **Design Reviewer** | Art Director (never the designer) | Judging the design against the reference and the standard | Review verdict with named failures and screenshots | "Where does this fall short of the reference?" | Art Director | LB (verifier, section 21) | `SYN`, pattern taken from the editor/writer split |
 
 ---
 
@@ -216,13 +226,13 @@ The honest finding first: **"business development manager" has no clean SOC code
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 53 | Analytics Lead | Owner | The questions the data is asked and the honesty of the answers | Analysis plan and the headline findings | "What does the data actually support?" | Owner | Lux | `SYN`. Nearest SOC 11-9121.00 |
-| 54 | Data Scientist | Analytics Lead | Modelling and inference | Model plus its validation output | "How confident should we be?" | Statistician | Lux | SOC 15-2051.00 |
-| 55 | Business Intelligence Analyst | Analytics Lead | Reporting the business's own numbers | Dashboard or report with its query | "What is the number, and where did it come from?" | Analytics Lead | LB where figures leave the building | SOC 15-2051.01 |
-| 56 | Data Engineer / Data Warehousing Specialist | Analytics Lead | The pipeline and the stored data | Pipeline with a run log | "Is the data arriving, complete?" | Database Architect | LB on a data project | SOC 15-1243.01 |
-| 57 | Statistician | Analytics Lead (never the modeller) | Whether the method supports the claim | Methodological review | "Is this inference valid?" | Analytics Lead | LB where a figure goes to a client | SOC 15-2041.00 |
-| 58 | Operations Research Analyst | Analytics Lead | Optimisation and scheduling questions | Optimisation model and recommended allocation | "What is the best allocation under these constraints?" | Analytics Lead | Lux | SOC 15-2031.00 |
-| 59 | Statistical Assistant | Statistician | Preparing and checking data | Cleaned dataset with an exclusion breakdown | "Which rows are real?" | Statistician | LB wherever test rows exist | SOC 43-9111.00 |
+| 56 | Analytics Lead | Owner | The questions the data is asked and the honesty of the answers | Analysis plan and the headline findings | "What does the data actually support?" | Owner | Lux | `SYN`. Nearest SOC 11-9121.00 |
+| 57 | Data Scientist | Analytics Lead | Modelling and inference | Model plus its validation output | "How confident should we be?" | Statistician | Lux | SOC 15-2051.00 |
+| 58 | Business Intelligence Analyst | Analytics Lead | Reporting the business's own numbers | Dashboard or report with its query | "What is the number, and where did it come from?" | Analytics Lead | LB where figures leave the building | SOC 15-2051.01 |
+| 59 | Data Engineer / Data Warehousing Specialist | Analytics Lead | The pipeline and the stored data | Pipeline with a run log | "Is the data arriving, complete?" | Database Architect | LB on a data project | SOC 15-1243.01 |
+| 60 | Statistician | Analytics Lead (never the modeller) | Whether the method supports the claim | Methodological review | "Is this inference valid?" | Analytics Lead | LB where a figure goes to a client | SOC 15-2041.00 |
+| 61 | Operations Research Analyst | Analytics Lead | Optimisation and scheduling questions | Optimisation model and recommended allocation | "What is the best allocation under these constraints?" | Analytics Lead | Lux | SOC 15-2031.00 |
+| 62 | Statistical Assistant | Statistician | Preparing and checking data | Cleaned dataset with an exclusion breakdown | "Which rows are real?" | Statistician | LB wherever test rows exist | SOC 43-9111.00 |
 
 ---
 
@@ -230,11 +240,11 @@ The honest finding first: **"business development manager" has no clean SOC code
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 60 | Support Manager | Owner | Response and resolution | Queue report, resolution times, escalation policy | "Is anyone waiting too long?" | Owner | N/T inside a run | SOC 43-1011.00 |
-| 61 | Customer Success Manager | Support Manager | A named customer continuing to get value | Account health review and renewal recommendation | "Will this customer stay?" | Owner | **N/T** | **No SOC code.** An O\*NET search for the title returns 806 matches and no occupation of that name |
-| 62 | Customer Service Representative | Support Manager | Answering the person in front of you | Resolved ticket with its resolution recorded | "Was this person's problem solved?" | Support Manager | N/T inside a run | SOC 43-4051.00 |
-| 63 | Technical Support Specialist | Support Manager | Second-line technical diagnosis | Diagnosis and either a fix or a filed defect | "Is this a user problem or our bug?" | Engineering Manager | Lux | SOC 15-1232.00 |
-| 64 | Onboarding / Training Specialist | Support Manager | Someone being able to use the thing | Onboarding material and a completion check | "Can they use it now?" | Technical Writer | Lux | SOC 13-1151.00 |
+| 63 | Support Manager | Owner | Response and resolution | Queue report, resolution times, escalation policy | "Is anyone waiting too long?" | Owner | N/T inside a run | SOC 43-1011.00 |
+| 64 | Customer Success Manager | Support Manager | A named customer continuing to get value | Account health review and renewal recommendation | "Will this customer stay?" | Owner | **N/T** | **No SOC code.** An O\*NET search for the title returns 806 matches and no occupation of that name |
+| 65 | Customer Service Representative | Support Manager | Answering the person in front of you | Resolved ticket with its resolution recorded | "Was this person's problem solved?" | Support Manager | N/T inside a run | SOC 43-4051.00 |
+| 66 | Technical Support Specialist | Support Manager | Second-line technical diagnosis | Diagnosis and either a fix or a filed defect | "Is this a user problem or our bug?" | Engineering Manager | Lux | SOC 15-1232.00 |
+| 67 | Onboarding / Training Specialist | Support Manager | Someone being able to use the thing | Onboarding material and a completion check | "Can they use it now?" | Technical Writer | Lux | SOC 13-1151.00 |
 
 ---
 
@@ -242,13 +252,16 @@ The honest finding first: **"business development manager" has no clean SOC code
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 65 | General and Operations Manager | Owner | Day-to-day running across functions | Operating plan and performance against it | "Is the machine running?" | Owner | Lux (overlaps #3 and #5) | SOC 11-1021.00 |
-| 66 | **Quality Control Systems Manager** | Owner, not the producer | The quality system itself, not individual output | Quality standard, audit of conformance to it | "Is the process capable of producing good work?" | Internal Auditor | LB as a pattern (section 21) | SOC 11-3051.01 |
-| 67 | Logistician | Operations Manager | Flow of material or work through the system | Flow plan and bottleneck analysis | "Where does the work pile up?" | Operations Manager | Lux | SOC 13-1081.00 |
-| 68 | Purchasing Manager | Controller | What the company buys and on what terms | Approved supplier list and purchase decisions | "Should we buy this, from them?" | Controller | LB where paid services are chosen | SOC 11-3061.00 |
-| 69 | Purchasing Agent | Purchasing Manager | Executing the purchase | Purchase order | "Has it been ordered correctly?" | Purchasing Manager | N/T (becomes a gate request) | SOC 13-1023.00 |
-| 70 | Production, Planning and Expediting Clerk | Operations Manager | Keeping scheduled work moving | Schedule status and expedite actions | "What is late and who is on it?" | Operations Manager | Lux | SOC 43-5061.00 |
-| 71 | Management Analyst | Owner | Whether the way we work could work better | Process findings and a change recommendation | "What is wasteful about how we do this?" | Owner | Lux | SOC 13-1111.00 |
+| 68 | General and Operations Manager | Owner | Day-to-day running across functions | Operating plan and performance against it | "Is the machine running?" | Owner | Lux (overlaps #3 and #5) | SOC 11-1021.00 |
+| 69 | **Quality Control Systems Manager** | Owner, not the producer | The quality system itself, not individual output | Quality standard, audit of conformance to it | "Is the process capable of producing good work?" | Internal Auditor | LB as a pattern (section 21) | SOC 11-3051.01 |
+| 70 | Logistician | Operations Manager | Flow of material or work through the system | Flow plan and bottleneck analysis | "Where does the work pile up?" | Operations Manager | Lux | SOC 13-1081.00 |
+| 71 | Purchasing Manager | Controller | What the company buys and on what terms | Approved supplier list and purchase decisions | "Should we buy this, from them?" | Controller | LB where paid services are chosen | SOC 11-3061.00 |
+| 72 | Purchasing Agent | Purchasing Manager | Executing the purchase | Purchase order | "Has it been ordered correctly?" | Purchasing Manager | N/T (becomes a gate request) | SOC 13-1023.00 |
+| 73 | Production, Planning and Expediting Clerk | Operations Manager | Keeping scheduled work moving | Schedule status and expedite actions | "What is late and who is on it?" | Operations Manager | Lux | SOC 43-5061.00 |
+| 74 | Management Analyst | Owner | Whether the way we work could work better | Process findings and a change recommendation | "What is wasteful about how we do this?" | Owner | Lux | SOC 13-1111.00 |
+| 75 | Session Continuity Coordinator | Delivery Manager | Work and its context surviving a session change. The project's documents belong to the Document Management Specialist | Checkpoint register: each working agent's latest checkpoint and its age, plus one resume tried from the record alone | "If this session ends now, can a fresh one carry on from the record alone?" | Delivery Manager | LB on any run that outlives one session | `SYN`. **No clean SOC code.** Nearest 13-1199.04 Business Continuity Planners, which is disaster recovery and not working context |
+
+**Where row 75 stops.** The Document Management Specialist (row 94) keeps a project's documents findable and current for anyone, at any time. This role keeps one thing: the working state of a live run (doing, done, next, stuck) fit for a fresh session to pick up. It writes no agent's checkpoint for it; it finds the missing or stale one and sends it back. O\*NET's Business Continuity Planners recover a business after a disruption, which shares the word and the habit of rehearsing the recovery, and nothing else.
 
 ---
 
@@ -258,12 +271,12 @@ Almost all of this function is `N/T` (section 20). It is in the catalogue becaus
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 72 | Human Resources Manager | Owner | The people system | Workforce plan, policy set | "Do we have the people we need?" | Owner | **N/T** | SOC 11-3121.00 |
-| 73 | HR Specialist (recruiting) | HR Manager | Filling a named role | Shortlist with evidence against the spec | "Who should we hire for this?" | HR Manager | **N/T** | SOC 13-1071.00 |
-| 74 | Training and Development Manager | HR Manager | Capability over time | Development plan and its completion record | "Are people getting better?" | HR Manager | **N/T** | SOC 11-3131.00 |
-| 75 | Training and Development Specialist | T&D Manager | Delivering the training | Training material and assessment results | "Did they learn it?" | T&D Manager | **N/T** | SOC 13-1151.00 |
-| 76 | Compensation, Benefits and Job Analysis Specialist | HR Manager | What a role is worth and what it is | Job description, pay band | "What is this role, and what does it pay?" | HR Manager | **N/T** for pay, **LB** for the job-analysis half (see section 20) | SOC 13-1141.00 |
-| 77 | Human Resources Assistant | HR Manager | Records | Maintained personnel record | "Is the record correct?" | HR Manager | **N/T** | SOC 43-4161.00 |
+| 76 | Human Resources Manager | Owner | The people system | Workforce plan, policy set | "Do we have the people we need?" | Owner | **N/T** | SOC 11-3121.00 |
+| 77 | HR Specialist (recruiting) | HR Manager | Filling a named role | Shortlist with evidence against the spec | "Who should we hire for this?" | HR Manager | **N/T** | SOC 13-1071.00 |
+| 78 | Training and Development Manager | HR Manager | Capability over time | Development plan and its completion record | "Are people getting better?" | HR Manager | **N/T** | SOC 11-3131.00 |
+| 79 | Training and Development Specialist | T&D Manager | Delivering the training | Training material and assessment results | "Did they learn it?" | T&D Manager | **N/T** | SOC 13-1151.00 |
+| 80 | Compensation, Benefits and Job Analysis Specialist | HR Manager | What a role is worth and what it is | Job description, pay band | "What is this role, and what does it pay?" | HR Manager | **N/T** for pay, **LB** for the job-analysis half (see section 20) | SOC 13-1141.00 |
+| 81 | Human Resources Assistant | HR Manager | Records | Maintained personnel record | "Is the record correct?" | HR Manager | **N/T** | SOC 43-4161.00 |
 
 ---
 
@@ -273,14 +286,14 @@ This is the function our system is thinnest in and the one with the highest payo
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 78 | General Counsel / Lawyer | Owner | Legal exposure | Legal opinion, approved or refused document | "Can we sign this?" | Owner | **N/T** as counsel; see section 20 | SOC 23-1011.00 |
-| 79 | Compliance Manager | Owner (second line, per IIA) | Whether the organisation is following its own rules and external ones | Compliance assessment with exceptions listed | "Where are we out of compliance?" | Internal Auditor | LB in reduced form (gate checking) | SOC 11-9199.02 |
-| 80 | Compliance Officer | Compliance Manager | Testing specific activities against specific rules | Test result per rule, exceptions raised | "Did this activity follow the rule?" | Compliance Manager | LB | SOC 13-1041.00 |
-| 81 | Regulatory Affairs Specialist | Compliance Manager | External requirements applying to us | Requirements register and gap list | "What are we required to do that we are not doing?" | Compliance Manager | Lux | SOC 13-1041.07 |
-| 82 | **Internal Auditor** | **Owner directly, never management** | Independent assurance on whether governance and controls worked | Audit report: scope, tests run, findings, evidence | "Did the controls actually hold, or were they bypassed?" | Owner | **LB, and the single highest-value import** | SOC 13-2011.00 + IIA Three Lines Principles 4 and 5 |
-| 83 | Financial Risk Specialist | Controller | Financial exposure and its likelihood | Risk register with exposure quantified | "What could this cost us if it goes wrong?" | Internal Auditor | Lux | SOC 13-2054.00 |
-| 84 | Security Management Specialist | Owner | Physical and information security posture | Security assessment and remediation list | "What is unprotected?" | Internal Auditor | Lux | SOC 13-1199.07 |
-| 85 | Paralegal | General Counsel | Preparing and checking legal documents | Prepared document with citations checked | "Is this document complete and internally consistent?" | General Counsel | Lux, draft-only | SOC 23-2011.00 |
+| 82 | General Counsel / Lawyer | Owner | Legal exposure | Legal opinion, approved or refused document | "Can we sign this?" | Owner | **N/T** as counsel; see section 20 | SOC 23-1011.00 |
+| 83 | Compliance Manager | Owner (second line, per IIA) | Whether the organisation is following its own rules and external ones | Compliance assessment with exceptions listed | "Where are we out of compliance?" | Internal Auditor | LB in reduced form (gate checking) | SOC 11-9199.02 |
+| 84 | Compliance Officer | Compliance Manager | Testing specific activities against specific rules | Test result per rule, exceptions raised | "Did this activity follow the rule?" | Compliance Manager | LB | SOC 13-1041.00 |
+| 85 | Regulatory Affairs Specialist | Compliance Manager | External requirements applying to us | Requirements register and gap list | "What are we required to do that we are not doing?" | Compliance Manager | Lux | SOC 13-1041.07 |
+| 86 | **Internal Auditor** | **Owner directly, never management** | Independent assurance on whether governance and controls worked | Audit report: scope, tests run, findings, evidence | "Did the controls actually hold, or were they bypassed?" | Owner | **LB, and the single highest-value import** | SOC 13-2011.00 + IIA Three Lines Principles 4 and 5 |
+| 87 | Financial Risk Specialist | Controller | Financial exposure and its likelihood | Risk register with exposure quantified | "What could this cost us if it goes wrong?" | Internal Auditor | Lux | SOC 13-2054.00 |
+| 88 | Security Management Specialist | Owner | Physical and information security posture | Security assessment and remediation list | "What is unprotected?" | Internal Auditor | Lux | SOC 13-1199.07 |
+| 89 | Paralegal | General Counsel | Preparing and checking legal documents | Prepared document with citations checked | "Is this document complete and internally consistent?" | General Counsel | Lux, draft-only | SOC 23-2011.00 |
 
 ---
 
@@ -288,16 +301,16 @@ This is the function our system is thinnest in and the one with the highest payo
 
 | # | Designation | Reports to | Accountable for | Deliverable | The one question it exists to answer | Verified by | Scale | Source |
 |---|---|---|---|---|---|---|---|---|
-| 86 | Administrative Services Manager | Owner | The administrative machinery working | Service standards and their performance | "Is the back office functioning?" | Owner | **N/T** | SOC 11-3012.00 |
-| 87 | Executive Secretary / Executive Administrative Assistant | Owner | The executive's time and correspondence | Managed calendar, prepared briefing pack | "What does he need in front of him, when?" | Owner | **N/T** as a role; the briefing-pack deliverable moves to the Chief of Staff (section 25) | SOC 43-6011.00 |
-| 88 | **Receptionist and Information Clerk** | Administrative Services Manager | First contact, and routing it | Routed enquiry, directory information | "Who should this go to?" | Administrative Services Manager | **N/T**, argued at length in section 20 | SOC 43-4171.00 |
-| 89 | Office Clerk, General | Administrative Services Manager | Miscellaneous administrative work | Completed administrative task | "Is the filing done?" | Administrative Services Manager | **N/T** | SOC 43-9061.00 |
-| 90 | Document Management Specialist | Administrative Services Manager | Documents being findable and current | Document index with versions and locations | "Where is the current version of this?" | Administrative Services Manager | **Lux, but the one admin role that nearly translates** (section 20) | SOC 15-1299.03 |
-| 91 | Meeting, Convention and Event Planner | Administrative Services Manager | Events happening | Run sheet, supplier bookings | "Is the event ready?" | Administrative Services Manager | **N/T** | SOC 13-1121.00 |
-| 92 | Data Entry Keyer | Administrative Services Manager | Getting data into the system accurately | Entered records with an error rate | "Is the data in, and correct?" | Statistical Assistant | **N/T** | SOC 43-9021.00 |
-| 93 | Switchboard Operator | Receptionist | Connecting calls | Connected call | "Is the caller through to the right person?" | Receptionist | **N/T** | SOC 43-2011.00 |
+| 90 | Administrative Services Manager | Owner | The administrative machinery working | Service standards and their performance | "Is the back office functioning?" | Owner | **N/T** | SOC 11-3012.00 |
+| 91 | Executive Secretary / Executive Administrative Assistant | Owner | The executive's time and correspondence | Managed calendar, prepared briefing pack | "What does he need in front of him, when?" | Owner | **N/T** as a role; the briefing-pack deliverable moves to the Chief of Staff (section 25) | SOC 43-6011.00 |
+| 92 | **Receptionist and Information Clerk** | Administrative Services Manager | First contact, and routing it | Routed enquiry, directory information | "Who should this go to?" | Administrative Services Manager | **N/T**, argued at length in section 20 | SOC 43-4171.00 |
+| 93 | Office Clerk, General | Administrative Services Manager | Miscellaneous administrative work | Completed administrative task | "Is the filing done?" | Administrative Services Manager | **N/T** | SOC 43-9061.00 |
+| 94 | Document Management Specialist | Administrative Services Manager | Documents being findable and current | Document index with versions and locations | "Where is the current version of this?" | Administrative Services Manager | **Lux, but the one admin role that nearly translates** (section 20) | SOC 15-1299.03 |
+| 95 | Meeting, Convention and Event Planner | Administrative Services Manager | Events happening | Run sheet, supplier bookings | "Is the event ready?" | Administrative Services Manager | **N/T** | SOC 13-1121.00 |
+| 96 | Data Entry Keyer | Administrative Services Manager | Getting data into the system accurately | Entered records with an error rate | "Is the data in, and correct?" | Statistical Assistant | **N/T** | SOC 43-9021.00 |
+| 97 | Switchboard Operator | Receptionist | Connecting calls | Connected call | "Is the caller through to the right person?" | Receptionist | **N/T** | SOC 43-2011.00 |
 
-**Count: 14 functions, 93 designations.** By `Scale`: **41 load-bearing**, **30 luxury at small scale**, **21 do not translate**, and 1 split (row 29, Business Development Manager: luxury in general, load-bearing only on a growth project). Counted from the tables themselves, not estimated.
+**Count: 14 functions, 97 designations.** By `Scale`: **44 load-bearing**, **30 luxury at small scale**, **21 do not translate**, and 2 split (row 29, Business Development Manager, and row 33, Corporate Strategist: luxury in general, load-bearing only on the projects their rows name). Counted from the tables themselves, not estimated.
 
 ---
 
@@ -398,7 +411,7 @@ Four of the five are void and the fifth is forbidden. What survives is the **rou
 
 But we already do it. `PROTOCOL.md` section 7 gives every agent an inbox and requires a reply to every item. `ORG-PATTERNS.md` says the commander "routes inbox items". The commander is already the receptionist, in the only sense that survives the translation. Adding a `receptionist` agent would insert a hop between Rafiul and the chief of staff that adds a handoff and no artifact.
 
-`SYN` verdict: **drop the role, keep the function, and name it explicitly in the chief of staff's accountabilities** so it stops looking like a gap. If intake volume ever genuinely exceeds what the chief of staff can route, the right role to add is not a receptionist but a **Document Management Specialist** (SOC 15-1299.03, row 90), whose deliverable is a document index with versions and locations. That is the one administrative role with an artifact that survives contact with a laptop.
+`SYN` verdict: **drop the role, keep the function, and name it explicitly in the chief of staff's accountabilities** so it stops looking like a gap. If intake volume ever genuinely exceeds what the chief of staff can route, the right role to add is not a receptionist but a **Document Management Specialist** (SOC 15-1299.03, row 94), whose deliverable is a document index with versions and locations. That is the one administrative role with an artifact that survives contact with a laptop.
 
 ### People / HR, as a whole
 
@@ -428,7 +441,7 @@ General and Operations Manager, Administrative Services Manager and Facilities o
 
 ### What transfers best, and is currently missing
 
-**Internal Audit (row 82).** It is the single highest-value import in this catalogue, it is cheap, and it already has a framework defining exactly the independence property our QA rule gropes toward. Section 21 and section 25 both lean on it.
+**Internal Audit (row 86).** It is the single highest-value import in this catalogue, it is cheap, and it already has a framework defining exactly the independence property our QA rule gropes toward. Section 21 and section 25 both lean on it.
 
 ---
 
@@ -470,36 +483,36 @@ Headcounts exclude the Owner (human) and the Chief of Staff (the terminal sessio
 
 ### A. Build a web app
 
-**Minimum (3).** `th-build` (Architect, #39) with `staff-a` and `staff-b` (Software Developer, #40). The Architect owns the interface and reruns both checks.
+**Minimum (3).** `th-build` (Architect, #40) with `staff-a` and `staff-b` (Software Developer, #41). The Architect owns the interface and reruns both checks.
 
 **Fuller (7).**
 ```
 Owner (human)
 └── Chief of Staff
     └── Delivery Manager (#3)
-        ├── th-build (Architect #39)
-        │   ├── staff-a (Software Developer #40)
-        │   └── staff-b (Web Developer #41)
-        ├── th-design (UI/UX Designer #49)
-        │   └── staff-c (Graphic Designer #50)
-        └── qa-1 (QA Analyst #44, reports to Delivery Manager)
+        ├── th-build (Architect #40)
+        │   ├── staff-a (Software Developer #41)
+        │   └── staff-b (Web Developer #42)
+        ├── th-design (UI/UX Designer #52)
+        │   └── staff-c (Graphic Designer #53)
+        └── qa-1 (QA Analyst #45, reports to Delivery Manager)
 ```
-Add Information Security Analyst (#45) as an eighth if the app is public or handles credentials.
+Add Information Security Analyst (#46) as an eighth if the app is public or handles credentials.
 
 ### B. Audit an existing codebase
 
-**Minimum (4).** Function Head (#38) over three parallel researchers (Software Developer #40 reading in read-only mode), collapsing to the Function Head as writer. This is `ORG-PATTERNS.md` pattern 5.
+**Minimum (4).** Function Head (#4) over three parallel researchers (Software Developer #41 reading in read-only mode), collapsing to the Function Head as writer. This is `ORG-PATTERNS.md` pattern 5.
 
 **Fuller (7).**
 ```
 Chief of Staff
-└── th-research (Function Head #38)
-    ├── researcher-a (Software Developer #40) ──┐
-    ├── researcher-b (Database Architect #42) ──┤
-    ├── researcher-c (Information Security Analyst #45) ──┤
-    ├── researcher-d (QA Analyst #44, test coverage) ──┤
-    └── writer (Technical Writer #36) ◄─────────┘
-+ Internal Auditor (#82) reporting to the Owner, checking that findings were reproduced and not deduced
+└── th-research (Function Head #4)
+    ├── researcher-a (Software Developer #41) ──┐
+    ├── researcher-b (Database Architect #43) ──┤
+    ├── researcher-c (Information Security Analyst #46) ──┤
+    ├── researcher-d (QA Analyst #45, test coverage) ──┤
+    └── writer (Technical Writer #37) ◄─────────┘
++ Internal Auditor (#86) reporting to the Owner, checking that findings were reproduced and not deduced
 ```
 Researchers return findings only. One writer. Five independent researchers under one head is the minimum case, 41 relationships, which is why this shape goes wider than any other.
 
@@ -520,7 +533,7 @@ Every outbound message is a hard gate. The roster produces drafts and lists.
 
 ### D. Launch a product
 
-**Minimum (4).** Marketing Manager (#20) over Content Writer (#24) and Technical Writer (#36), with Editor (#25) reporting to the Marketing Manager, not to the writer.
+**Minimum (4).** Marketing Manager (#20) over Content Writer (#24) and Technical Writer (#37), with Editor (#25) reporting to the Marketing Manager, not to the writer.
 
 **Fuller (8).**
 ```
@@ -529,10 +542,10 @@ Chief of Staff
     ├── Marketing Manager (#20)
     │   ├── Content Writer (#24)
     │   └── Search Marketing Strategist (#23)
-    ├── th-build (Architect #39)
-    │   └── Software Developer (#40)
+    ├── th-build (Architect #40)
+    │   └── Software Developer (#41)
     ├── Editor (#25)          [reports to Delivery Manager]
-    └── qa-1 (QA Analyst #44) [reports to Delivery Manager]
+    └── qa-1 (QA Analyst #45) [reports to Delivery Manager]
 ```
 Editor and QA both sit outside the line they check. That is the whole point of the shape.
 
@@ -545,14 +558,14 @@ Editor and QA both sit outside the line they check. That is the whole point of t
 Chief of Staff
 └── Marketing Manager (#20)
     ├── Content Writer (#24) x2
-    ├── Motion / Video Editor (#51)
+    ├── Motion / Video Editor (#54)
     ├── Editor (#25)              [verifier, outside the writing line]
     └── Proofreader (#26)         [reports to Editor]
 ```
 
 ### F. Close a client deal
 
-**Minimum (3).** Sales Manager (#13), Account Executive / Deal Closer (#14) drafting, General Counsel (#78) as flag-list reviewer reporting to the Owner.
+**Minimum (3).** Sales Manager (#13), Account Executive / Deal Closer (#14) drafting, General Counsel (#82) as flag-list reviewer reporting to the Owner.
 
 **Fuller (6).**
 ```
@@ -562,25 +575,25 @@ Owner (human, signs)
     │   ├── Account Executive / Deal Closer (#14)
     │   ├── Sales Engineer (#15)        [can we actually deliver it]
     │   └── Proposal / Bid Writer (#18)
-    ├── General Counsel (#78)           [flag list, reports to Owner]
+    ├── General Counsel (#82)           [flag list, reports to Owner]
     └── Cost Estimator (#9)             [what does delivering this cost us]
 ```
 Nothing here contacts the client. Every artifact is a draft for Rafiul.
 
 ### G. Migrate infrastructure
 
-**Minimum (4).** Engineering Manager (#38), Systems Administrator / SRE (#43), Database Architect (#42), QA Analyst (#44) reporting to the Engineering Manager's manager.
+**Minimum (4).** Engineering Manager (#39), Systems Administrator / SRE (#44), Database Architect (#43), QA Analyst (#45) reporting to the Engineering Manager's manager.
 
 **Fuller (7).**
 ```
 Chief of Staff
 └── Delivery Manager (#3)
-    ├── Engineering Manager (#38)
-    │   ├── Systems Administrator / SRE (#43)
-    │   ├── Database Architect (#42)
-    │   └── Software Developer (#40)
-    ├── qa-1 (QA Analyst #44)
-    └── Internal Auditor (#82)   [reports to Owner: was the rollback actually tested]
+    ├── Engineering Manager (#39)
+    │   ├── Systems Administrator / SRE (#44)
+    │   ├── Database Architect (#43)
+    │   └── Software Developer (#41)
+    ├── qa-1 (QA Analyst #45)
+    └── Internal Auditor (#86)   [reports to Owner: was the rollback actually tested]
 ```
 Every deploy, every destructive step and every reset is a hard gate. The SRE's deliverable includes the rollback plan and the evidence it was exercised, not asserted.
 
@@ -686,7 +699,7 @@ The comparison below is against the Chartered Governance Institute UK & Ireland'
 | **Ceasing part of the work is not reserved** | "Any decision to cease to operate all or any material part of the business" (1(f)) | An agent quietly dropping a requirement looks reversible and is not. It changes the deliverable without anyone approving the change | Medium |
 | **Appointment and removal are not reserved** | Appointment or removal of the Chief Executive, of committee chairs, and of the external auditor (5(h), 5(k), 5(m)); and recruiting any new employee needs the Chief Executive's prior written approval (6(a)) | Spawning agents is ungated, and so is re-pointing a reporting line. Moving a QA agent to report to the Function Head it checks destroys the independence property and triggers nothing | **Critical** |
 | **Conflicts of interest are not authorised anywhere** | "Authorising conflicts of interest where permitted by the byelaws" (7(b)) | We have the verifier-independence rule but no mechanism that detects or authorises an exception to it | High |
-| **No scheduled assurance** | The board receives reports annually on, and reviews the effectiveness of, the risk and control processes (4(b)) | We have per-task verdicts and no periodic check that the verdicts were real. This is the Internal Auditor role (#82) and the one-command test in section 21 | High |
+| **No scheduled assurance** | The board receives reports annually on, and reviews the effectiveness of, the risk and control processes (4(b)) | We have per-task verdicts and no periodic check that the verdicts were real. This is the Internal Auditor role (#86) and the one-command test in section 21 | High |
 | **No credential handling policy** | A reserved "Policy for validation of supplier bank details" (8(f)) | Writing, rotating or printing a secret is neither destructive nor a spend, so it passes all six gates | High |
 | Litigation threshold (10(e), £30,000) | Reserved | Not applicable to us. Saying so rather than inventing an analogue | n/a |
 
@@ -717,7 +730,7 @@ For a human chief executive over several concurrently running projects:
 | **Continuous, interrupt** | Hard gates (all of section 6, plus the additions in section 24) | One question, safest option first, with the evidence that prompted it | Any. These never batch and never time out into a yes |
 | **Daily** | One line per running project | Project, state, percentage of cost baseline consumed, next gate, oldest unanswered ask with its age | Never more than one line per project. If a project needs more than one line, it is an exception, not a daily item |
 | **Weekly** | Per project: tasks completed against planned, cost actual against baseline with CPI, the verdict ledger (accepted and rejected counts), open asks by age | The highlight report. Fixed day, sent whether or not anything notable happened | Fixed cadence, no threshold |
-| **End of run** | Assurance report | Internal Auditor (#82): scope, tests run, findings with evidence, and specifically whether any verdict's evidence string matched the staff report's | Every run that touched client data, money, or anything public |
+| **End of run** | Assurance report | Internal Auditor (#86): scope, tests run, findings with evidence, and specifically whether any verdict's evidence string matched the staff report's | Every run that touched client data, money, or anything public |
 | **By exception, immediately** | See the threshold table below | Exception report: what breached, by how much, the forecast, the cause, and the options | Stated numerically below |
 
 ### The exception threshold

@@ -11,10 +11,10 @@ import { sandbox } from './helpers.mjs'
 import { planRefusals, phaseRefusal } from '../bin/plan-validate.mjs'
 
 const good = () => [
-  { id: 'commander', name: 'Commander', role: 'commander', model: 'opus', reportsTo: null },
-  { id: 'th-a', name: 'Head', role: 'tech-head', model: 'opus', reportsTo: 'commander', skills: ['test-driven-development'] },
-  { id: 'staff-a', name: 'A', role: 'staff', model: 'sonnet', reportsTo: 'th-a' },
-  { id: 'staff-b', name: 'B', role: 'staff', model: 'sonnet', reportsTo: 'th-a' },
+  { id: 'commander', name: 'Commander', role: 'commander', department: 'executive', designation: 'chief-of-staff', model: 'opus', reportsTo: null },
+  { id: 'th-a', name: 'Head', role: 'tech-head', designation: 'architect', model: 'opus', reportsTo: 'commander', skills: ['test-driven-development'] },
+  { id: 'staff-a', name: 'A', role: 'staff', designation: 'software-developer', model: 'sonnet', reportsTo: 'th-a' },
+  { id: 'staff-b', name: 'B', role: 'staff', designation: 'software-developer', model: 'sonnet', reportsTo: 'th-a' },
 ]
 
 function refusedByCli(name, mutate, re) {
@@ -83,7 +83,9 @@ function attempt(phase, body) {
     // r5 (qa-r5 P7): `phase` now refuses a made-up name, so an off-list phase ("wave-2",
     // "Running") is written straight to army.json, the way an older record carries one.
     const REAL = ['intake', 'recon', 'design', 'awaiting-go', 'running', 'verify', 'report', 'done', 'stopped']
-    if (phase !== null && REAL.includes(phase)) assert.equal(sb.run('phase', phase, '--run', runId).code, 0)
+    // row 24: a run is closed with `done --msg`, never with `phase done`.
+    if (phase === 'done') assert.equal(sb.run('done', '--run', runId, '--msg', 'Closed.', '--leave-open', 'test').code, 0)
+    else if (phase !== null && REAL.includes(phase)) assert.equal(sb.run('phase', phase, '--run', runId).code, 0)
     else if (phase !== null) {
       const f = path.join(sb.root, 'runs', runId, 'army.json')
       fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), phase }, null, 2))

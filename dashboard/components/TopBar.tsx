@@ -2,10 +2,13 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import NotSaved from '@/components/NotSaved'
+import { postWrite, type Posted } from '@/lib/postWrite'
 import type { Run } from '@/lib/types'
 
 export default function TopBar({ run }: { run: Run | null }) {
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<Posted>('saved')
 
   if (!run) {
     return (
@@ -23,15 +26,9 @@ export default function TopBar({ run }: { run: Run | null }) {
 
   const post = async (patch: Record<string, boolean>) => {
     setBusy(true)
-    try {
-      await fetch('/api/control', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ runId: run.runId, ...patch }),
-      })
-    } finally {
-      setBusy(false)
-    }
+    setFailed('saved')
+    setFailed(await postWrite('/api/control', { runId: run.runId, ...patch }))
+    setBusy(false)
   }
 
   const autopilot = !!run.control?.autopilot
@@ -80,6 +77,7 @@ export default function TopBar({ run }: { run: Run | null }) {
         <Link className="btn" href={`/wall?run=${encodeURIComponent(run.runId)}`}>
           Command wall
         </Link>
+        {failed !== 'saved' ? <div className="ask-failed" role="alert"><NotSaved posted={failed} kind="control" runId={run.runId} /></div> : null}
       </div>
     </header>
   )

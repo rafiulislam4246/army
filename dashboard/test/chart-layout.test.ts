@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { layoutTree, organPipe } from '../components/chart/layout.ts'
+import { FULL_FROM, fitZ, viewOf } from '../components/chart/zoom.ts'
 
 // The shape of run 2026-12-29: commander -> mgr -> two heads (4 and 2 staff), qa, supervisor.
 const ROSTER: [string, string | null][] = [
@@ -36,7 +37,7 @@ test('no two cards in one row overlap', () => {
   }
 })
 
-test('a narrow box keeps the column at minCol and the tree scrolls', () => {
+test('a narrow box keeps the column at minCol; the zoom does the shrinking, not the column', () => {
   const g = layoutTree('human', 200, items, { ...opt, available: 358 })
   assert.equal(g.col, opt.minCol)
   assert.ok(g.width > 358)
@@ -92,7 +93,7 @@ test('without the cap a small team does stretch (the cap is what holds it)', () 
 // without horizontal scroll, and still gives full-width cards to 1/2/3-person runs.
 const COMPACT = { minCol: 72, maxCol: 96, gapX: 6, gapY: 24 }
 const FULL = { minCol: 190, maxCol: 256, gapX: 16, gapY: 48 }
-const MIN_ZOOM = 0.92
+const MIN_ZOOM = FULL_FROM
 
 function roster(n: number, spread: 'flat' | 'balanced' = 'balanced'): [string, string | null][] {
   // 'balanced': one head over five staff, mimicking the mgr shape of real runs.
@@ -132,13 +133,24 @@ for (const n of [1, 2, 3]) {
   })
 }
 
-test('40-person flat roster: compact at 1920 degrades to inside-box scroll (named behaviour)', () => {
-  const g = treeWidth(roster(40, 'flat'), COMPACT, 1584, 96)
-  // Deliberate: when 38 staff columns × minCol(72) = 2736 exceeds 1584 we scroll inside
-  // the ch-box; the page itself never does. col pinned at minCol so text stays ≥11px.
-  assert.equal(g.col, COMPACT.minCol, 'column is pinned at minCol, not shrunk below')
-  assert.ok(g.width > 1584, 'tree is wider than the box, so .ch-box scrolls (not the page)')
-})
+// Rafiul, 30 December: "Scrolling is the failure, not the fallback." This replaces the test
+// that asserted a 40-person tree scrolls inside its box.
+for (const n of [1, 13, 40, 120]) for (const [w, h] of [[1584, 800], [1104, 640], [944, 560], [1848, 800], [350, 520]]) {
+  for (const spread of ['flat', 'balanced'] as const) {
+    test(`${n} people (${spread}) in a ${w}x${h} box: fitted, every card is inside the box`, () => {
+      const full = treeWidth(roster(n, spread).slice(0, n), FULL, w)
+      const compact = treeWidth(roster(n, spread).slice(0, n), COMPACT, w, 96)
+      const { mode, scale } = viewOf(fitZ({ width: w, height: h }, full, compact))
+      const g = mode === 'full' ? full : compact
+      assert.equal(g.nodes.length, n + 1, 'nobody dropped')
+      for (const c of g.nodes) {
+        assert.ok(c.x * scale >= 0 && (c.x + c.w) * scale <= w, `${c.id} spans ${c.x * scale}..${(c.x + c.w) * scale} of ${w}`)
+        assert.ok(c.y * scale >= 0 && (c.y + c.h) * scale <= h, `${c.id} ends at ${(c.y + c.h) * scale} of ${h}`)
+      }
+      assert.ok(g.width * scale <= w && g.height * scale <= h, 'the drawing itself is inside the box')
+    })
+  }
+}
 
 test('compact-mode card width never exceeds the COMPACT_GEO.maxCol', () => {
   const g = treeWidth(roster(6), COMPACT, 1584, 96)

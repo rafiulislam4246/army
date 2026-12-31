@@ -12,6 +12,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { tick, findRepeats, applyProposal, loopPid, pidAlive } from './supervisor-lib.mjs'
+import { offices, runPath } from './org-lib.mjs'
 
 const argv = process.argv.slice(2)
 const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null }
@@ -19,6 +20,7 @@ const ROOT = flag('--root') ? path.resolve(flag('--root')) : path.resolve(path.d
 const cmd = argv[0]
 const runId = flag('--run')
 const die = (m, code = 1) => { process.stderr.write(`supervisor: ${m}\n`); process.exit(code) }
+try { if (runId) runPath(ROOT, runId); else offices(ROOT) } catch (e) { die(e.message, 2) }
 
 if (cmd === 'apply') {
   try { applyProposal({ id: argv[1] }) } catch (e) { die(e.message) }
@@ -32,7 +34,7 @@ if (cmd === 'apply') {
 } else if (cmd === 'status') {
   if (!runId) die('--run <runId> is required', 2)
   const pid = loopPid(ROOT, runId)
-  const f = path.join(ROOT, 'runs', runId, 'supervisor', 'log.ndjson')
+  const f = path.join(runPath(ROOT, runId), 'supervisor', 'log.ndjson')
   const lines = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').slice(-5) : []
   process.stdout.write(`loop pid ${pid || '-'} ${pidAlive(pid) ? 'alive' : 'not running'}\n${lines.join('\n')}\n`)
 } else {

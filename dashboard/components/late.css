@@ -1,0 +1,39 @@
+/* Rafiul's questions and orders that wait too long (LateAnswers.tsx). Tokens only. */
+.late {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--nx-radius-btn);
+  background: var(--nx-surface);
+  box-shadow: var(--nx-shadow-ring), inset 3px 0 0 var(--nx-warn);
+  color: var(--nx-ink);
+  font-size: var(--nx-fs-body-sm);
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.late[data-late='0'] { box-shadow: var(--nx-shadow-ring); }
+.late p { margin: 0; }
+.late-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--nx-fs-body-sm); font-weight: 600; color: var(--nx-warn); }
+.late-h svg, .late-paused svg { flex: none; }
+.late-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.late-item { padding-top: 12px; border-top: 1px solid var(--nx-line); }
+.late-time { color: var(--nx-warn); }
+.late-kind, .late-note { color: var(--nx-muted); }
+.late-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.late-link { display: inline-flex; align-items: center; min-height: 32px; color: var(--nx-brand); text-decoration: underline; text-underline-offset: 3px; }
+.late-link:hover { color: var(--nx-brand-deep); }
+.late-link:focus-visible, .late-more summary:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.late-more summary { min-height: 32px; cursor: pointer; color: var(--nx-brand); }
+.late-paused { display: flex; align-items: flex-start; gap: 8px; }
+.late-paused svg { margin-top: 4px; }
+.late-paused .late-link { min-height: 0; }
+@media (max-width: 640px) {
+  .late-link, .late-more summary { min-height: 44px; }
+  .late-more summary { padding: 11px 0; }
+}
+/* The message a link from here led to, on the Orders page. */
+.or-item:focus { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+/* Full screen shows the office alone: the list stays above the floor and never takes more than a third of it. */
+.ofc:not([data-fullscreen='off']) > .late { flex: none; max-height: 34vh; overflow-y: auto; border-radius: 0; }

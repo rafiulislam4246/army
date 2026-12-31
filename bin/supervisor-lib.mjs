@@ -4,7 +4,7 @@
 //
 //   writeGuarded / appendGuarded   every byte the supervisor writes goes through
 //                                  guardWrite: inside docs/proposals/ or its own
-//                                  run folder runs/<runId>/, nowhere else. Symlinks
+//                                  run folder (org-lib.mjs runPath), nowhere else. Symlinks
 //                                  are resolved before the check.
 //   createProposal                 a finding becomes docs/proposals/<day>-<n>.md.
 //                                  Refused at creation if it loosens the matrix,
@@ -14,7 +14,7 @@
 //                                  fourth is held in the run folder, not written.
 //   applyProposal                  always refused. There is no code path that applies.
 //   findRepeats                    the cross-run read: the same issue kind in two
-//                                  or more runs under runs/ is a repeat.
+//                                  or more runs is a repeat.
 //   tick                           one supervisor pass, run by bin/supervisor-loop.mjs.
 //   ensureLoop                     called from bin/army.mjs after any command on a
 //                                  running run: starts the loop if it is not alive.
@@ -23,10 +23,14 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
+import http from 'node:http'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { analyse, KIND_SHAPE } from './supervise.mjs'
+import { SUPERVISOR_ID, SUPERVISOR_NAME, dashboardDown } from './guards.mjs'
+import { runPath, runDirs } from './org-lib.mjs'
 export { analyse }
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -67,8 +71,8 @@ function strictlyInside(base, p) {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel)
 }
 
-// Allowed: anything under docs/proposals/ and runs/<runId>/supervisor/, plus
-// appending (never rewriting) runs/<runId>/events.ndjson for the feed line. The rest
+// Allowed: anything under docs/proposals/ and <the run's folder>/supervisor/, plus
+// appending (never rewriting) that folder's events.ndjson for the feed line. The rest
 // of the run folder is refused: approvals.json, control.json, army.json and
 // messages.json are how an approval is answered and autopilot switched, and th-sys
 // proved in round 1 that a guard allowing the whole run folder could do both.
@@ -77,8 +81,9 @@ export function guardWrite(root, runId, target, { append = false } = {}) {
   if (typeof runId !== 'string' || !RUN_ID.test(runId) || runId.includes('..')) throw refusedWrite(target, `bad run id ${JSON.stringify(runId)}`)
   const base = realish(root)
   const real = realish(target)
-  const allowed = [path.join(base, 'docs', 'proposals'), path.join(base, 'runs', runId, 'supervisor')]
-  const feed = path.join(base, 'runs', runId, 'events.ndjson')
+  const run = runPath(base, runId)
+  const allowed = [path.join(base, 'docs', 'proposals'), path.join(run, 'supervisor')]
+  const feed = path.join(run, 'events.ndjson')
   if (append && real === feed) return real
   if (!allowed.some(a => strictlyInside(a, real))) {
     throw refusedWrite(path.relative(base, real) || real, real === feed ? 'the feed may only be appended to' : 'outside docs/proposals/ and the run\'s supervisor/ folder')
@@ -129,12 +134,15 @@ const readJson = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')
 const readLines = (f) => {
   try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) } catch { return [] }
 }
-const supDir = (root, runId) => path.join(root, 'runs', runId, 'supervisor')
+const supDir = (root, runId) => path.join(runPath(root, runId), 'supervisor')
 const proposalsDir = (root) => path.join(root, 'docs', 'proposals')
 // Shared by every run, so a held proposal outlives the run that held it and any
 // live run's tick can release it. Both are append-only records.
 const heldPath = (root) => path.join(proposalsDir(root), 'held.ndjson')
 const ledgerPath = (root) => path.join(proposalsDir(root), 'ledger.ndjson')
+// Asks the CLI refused. Its own file, because every reader of the ledger, older loops
+// included, takes a line that is not an ask for a written proposal.
+const refusedAsksPath = (root) => path.join(proposalsDir(root), 'refused-asks.ndjson')
 // Proposals written on `day`: the larger of the ledger's count and the files on disk,
 // so deleting or moving a proposal file never frees a slot.
 function writtenOn(root, day, files) {
@@ -193,7 +201,7 @@ function leafCells(v) {
 }
 
 export function checkForbidden({ root, runId, agentId, proposal }) {
-  const army = readJson(path.join(root, 'runs', runId, 'army.json'), { agents: [] })
+  const army = readJson(path.join(runPath(root, runId), 'army.json'), { agents: [] })
   const me = (army.agents || []).find(a => a.id === agentId)
   const ownRows = [...new Set(['roles.supervisor', 'roles.qa', ...(me && me.role ? [`roles.${me.role}`] : [])])]
   const touchesOwn = (p) => ownRows.find(r => p === r || p.startsWith(`${r}.`))
@@ -351,22 +359,76 @@ function proposalBody({ id, day, runId, agentId, proposal, now }) {
   ].join('\n')
 }
 
-// Returns { status: 'written' | 'held' | 'refused' | 'duplicate', id?, file?, reason? }.
-// Files the ask for a proposal with bin/army.mjs. Risk high, so autopilot can never
-// answer it; the safe option leads. Returns the ask id, or null.
-function cliAsk({ root, runId, agentId, id, proposal, file }) {
-  const cli = path.join(root, 'bin', 'army.mjs')
-  if (!fs.existsSync(cli)) return null
-  const r = spawnSync(process.execPath, [cli, 'ask', '--run', runId, '--agent', agentId,
+// A draft this run's record already holds as refused, for the same reason and with the same
+// change, is not written again: the same repeat is drafted on every pass.
+function recordRefused(root, runId, entry) {
+  const file = path.join(supDir(root, runId), 'refused.ndjson')
+  const same = (x) => x.kind === entry.kind && x.reason === entry.reason && (x.proposal || {}).change === entry.proposal.change
+  if (!readLines(file).some(same)) appendGuarded(root, runId, file, `${JSON.stringify(entry)}\n`)
+}
+
+function askWords(id, kind) {
+  return [
     // Worded with no word starting "pr": the qa row's push cell matches " pr " as a
     // word start, so "proposal" reads as a push and the ask is refused (reported to
     // th-sys as a matrix false positive). The ask is still risk high, human-only.
-    '--question', `Approve supervisor change ${id} (${proposal.kind})?`,
-    '--detail', `Supervisor change ${id}, ${proposal.kind}. The file is ${id}.md in the docs folder for supervisor changes. If Rafiul says yes it becomes an ordinary task for an ordinary staff agent; the supervisor never builds or checks it.`,
-    '--options', 'Hold for Rafiul|Approve|Reject', '--risk', 'high'],
+    '--question', `Approve supervisor change ${id} (${kind})?`,
+    '--detail', `Supervisor change ${id}, ${kind}. The file is ${id}.md in the docs folder for supervisor changes. If Rafiul says yes it becomes an ordinary task for an ordinary staff agent; the supervisor never builds or checks it.`,
+    '--options', 'Hold for Rafiul|Approve|Reject', '--risk', 'high']
+}
+
+// Files the ask for a proposal with bin/army.mjs. Risk high, so autopilot can never
+// answer it; the safe option leads. Returns the ask id; { refused: reason } when the CLI
+// turned the request itself down; or null for anything else (a lock, a timeout), which
+// says nothing about the request and is tried again on the next pass.
+function cliAsk({ root, runId, agentId, id, proposal }) {
+  const cli = path.join(root, 'bin', 'army.mjs')
+  if (!fs.existsSync(cli)) return null
+  const r = spawnSync(process.execPath, [cli, 'ask', '--run', runId, '--agent', agentId, ...askWords(id, proposal.kind)],
   { cwd: root, encoding: 'utf8', env: { ...process.env, ARMY_SUPERVISOR: 'off' }, timeout: 30000 })
   const out = String(r.stdout || '').trim()
-  return r.status === 0 && /^ask-/.test(out) ? out : null
+  if (r.status === 0 && /^ask-/.test(out)) return out
+  const no = r.status === 1 && String(r.stderr || '').match(/\bask refused: ([^\n]*)|\brefused: (the first sentence[^\n]*)/)
+  return no ? { refused: (no[1] || no[2]).slice(0, 400) } : null
+}
+
+// Everything the CLI's ruling on a proposal's ask can turn on: the words sent, the proposal
+// file, the matrix, and the asking agent's role and run ceiling. While none of it changes
+// the ruling cannot either, so the same request is never sent twice.
+function askKey({ root, runId, agentId, id, kind }) {
+  const army = readJson(path.join(runPath(root, runId), 'army.json'), {})
+  const role = ((army.agents || []).find(a => a.id === agentId) || {}).role || null
+  const text = (f) => { try { return fs.readFileSync(f, 'utf8') } catch { return '' } }
+  return createHash('sha256').update(JSON.stringify([askWords(id, kind), text(path.join(proposalsDir(root), `${id}.md`)),
+    text(path.join(root, 'capabilities.json')), role, army.ceiling || 'none'])).digest('hex')
+}
+
+// One ask, or one recorded refusal, per proposal. Every live run's loop reads the same
+// proposals and they tick together, so the claim file lets one of them send at a time.
+const CLAIM_STALE_MS = 120000   // cliAsk gives up after 30 s
+function askOnce({ root, runId, agentId, id, kind, at, fileAsk, late = false }) {
+  const done = () => readLines(ledgerPath(root)).some(x => x.type === 'ask' && x.id === id)
+  const key = askKey({ root, runId, agentId, id, kind })
+  const turnedDown = () => readLines(refusedAsksPath(root)).some(x => x.id === id && x.key === key)
+  if (done() || turnedDown()) return null
+  const claim = path.join(proposalsDir(root), `.asking-${id}`)
+  try { writeGuarded(root, runId, claim, String(process.pid), 'wx') } catch (e) {
+    if (e.code !== 'EEXIST') throw e
+    // Left by a pass that died: cleared here, and the next pass sends.
+    try { if (Date.now() - fs.statSync(claim).mtimeMs > CLAIM_STALE_MS) unlinkGuarded(root, runId, claim) } catch { /* released meanwhile */ }
+    return null
+  }
+  try {
+    if (done() || turnedDown()) return null
+    let r = null
+    try { r = (fileAsk || cliAsk)({ root, runId, agentId, id, proposal: { kind }, file: `docs/proposals/${id}.md` }) || null } catch { r = null }
+    if (r && r.refused) {
+      appendGuarded(root, runId, refusedAsksPath(root), `${JSON.stringify({ at, id, kind, runId, key, reason: String(r.refused) })}\n`)
+      return null
+    }
+    if (r) appendGuarded(root, runId, ledgerPath(root), `${JSON.stringify({ type: 'ask', at, id, askId: r, runId, ...(late ? { late: true } : {}) })}\n`)
+    return r
+  } finally { unlinkGuarded(root, runId, claim) }
 }
 
 // r5-live-b5: run the CLI's own sweep (gate), which files the broken hold's one ask to
@@ -375,7 +437,7 @@ function cliSweep({ root, runId, key }) {
   const cli = path.join(root, 'bin', 'army.mjs')
   if (!fs.existsSync(cli)) return null
   spawnSync(process.execPath, [cli, 'gate', '--run', runId], { cwd: root, encoding: 'utf8', env: { ...process.env, ARMY_SUPERVISOR: 'off' }, timeout: 30000 })
-  const items = (readJson(path.join(root, 'runs', runId, 'approvals.json'), { items: [] }).items) || []
+  const items = (readJson(path.join(runPath(root, runId), 'approvals.json'), { items: [] }).items) || []
   const hit = items.find(x => x && x.kind === 'broken-hold' && x.holdKey === key)
   return hit ? hit.id : null
 }
@@ -391,6 +453,7 @@ function backfillLedger(root, runId, at) {
   }
 }
 
+// Returns { status: 'written' | 'held' | 'refused' | 'duplicate', id?, file?, reason? }.
 export function createProposal({ root, runId, agentId = 'supervisor', now = Date.now(), proposal, fromHeld = false, fileAsk = null }) {
   const day = localDay(now)
   const at = new Date(now).toISOString()
@@ -400,7 +463,7 @@ export function createProposal({ root, runId, agentId = 'supervisor', now = Date
 
   const why = checkForbidden({ root, runId, agentId, proposal })
   if (why) {
-    appendGuarded(root, runId, path.join(supDir(root, runId), 'refused.ndjson'), `${JSON.stringify({ at, kind, reason: why, proposal })}\n`)
+    recordRefused(root, runId, { at, kind, reason: why, proposal })
     return { status: 'refused', kind, reason: `refused: ${why}` }
   }
 
@@ -428,7 +491,7 @@ export function createProposal({ root, runId, agentId = 'supervisor', now = Date
       const body = proposalBody({ id, day, runId, agentId, proposal, now })
       const bad = renderedOk(body)
       if (bad) {
-        appendGuarded(root, runId, path.join(supDir(root, runId), 'refused.ndjson'), `${JSON.stringify({ at, kind, reason: `rendered file has ${bad}`, proposal })}\n`)
+        recordRefused(root, runId, { at, kind, reason: `rendered file has ${bad}`, proposal })
         return { status: 'refused', kind, reason: `refused: the rendered file has ${bad}` }
       }
       const real = writeGuarded(root, runId, file, body, 'wx')
@@ -436,9 +499,7 @@ export function createProposal({ root, runId, agentId = 'supervisor', now = Date
       appendGuarded(root, runId, path.join(supDir(root, runId), 'proposals.ndjson'), `${JSON.stringify({ at, id, kind, file: path.relative(root, file) })}\n`)
       // T15.5: one ask per written proposal, through the CLI like any agent's. The
       // daily cap bounds it to three a day; a held proposal gets its ask on release.
-      let askId = null
-      try { askId = (fileAsk || cliAsk)({ root, runId, agentId, id, proposal, file: path.relative(root, file) }) || null } catch { askId = null }
-      if (askId) appendGuarded(root, runId, ledgerPath(root), `${JSON.stringify({ type: 'ask', at, id, askId, runId })}\n`)
+      const askId = askOnce({ root, runId, agentId, id, kind, at, fileAsk })
       return { status: 'written', kind, id, file: real, askId }
     } catch (e) {
       if (e.code !== 'EEXIST') throw e
@@ -473,32 +534,33 @@ export function applyProposal({ id } = {}) {
 
 // ------------------------------------------------------------------ cross-run read
 
-export function listRuns(root) {
+export function listRuns(root) { return watchedRuns(root).map(r => r.runId) }
+function watchedRuns(root) {
   let ds = []
-  try { ds = fs.readdirSync(path.join(root, 'runs')) } catch { return [] }
+  try { ds = runDirs(root) } catch (e) { if (e.code === 'ORG_FOLDERS') throw e; return [] }
   const seenIds = new Set()
   const seenReal = new Set()
   const out = []
-  for (const d of ds.sort()) {
-    const p = path.join(root, 'runs', d)
+  for (const { runId: d, dir: p } of ds.sort((a, b) => (a.runId < b.runId ? -1 : 1))) {
     if (!RUN_ID.test(d)) continue
     try { if (fs.lstatSync(p).isSymbolicLink() || !fs.existsSync(path.join(p, 'army.json'))) continue } catch { continue }
     const real = fs.realpathSync(p)
     // A copied folder (run-a.bak) keeps the runId inside army.json; count it once.
     const id = readJson(path.join(p, 'army.json'), {}).runId || d
     if (seenReal.has(real) || seenIds.has(id)) continue
-    seenReal.add(real); seenIds.add(id); out.push(d)
+    seenReal.add(real); seenIds.add(id); out.push({ runId: d, dir: p })
   }
   return out
 }
 
 export function findRepeats({ root, now = Date.now() }) {
   const byKind = new Map()
-  for (const runId of listRuns(root)) {
-    const res = analyse(path.join(root, 'runs', runId), { now, runId })
+  for (const { runId, dir } of watchedRuns(root)) {
+    const res = analyse(dir, { now, runId })
     if (res.error) continue
     for (const i of res.issues) {
       if (i.sev === 'note' || !i.kind) continue
+      if (i.kind === 'dashboard-down') continue   // one dashboard, seen by every live run: not a repeat
       if (!byKind.has(i.kind)) byKind.set(i.kind, new Map())
       const runs = byKind.get(i.kind)
       if (!runs.has(runId)) runs.set(runId, { runId, who: i.who, msg: i.msg })
@@ -522,9 +584,46 @@ const REMEDY = {
   'approval-open': 'Surface asks open 20m or more at the top of the CEO chamber, oldest first.',
 }
 
-export function tick({ root, runId, agentId = 'supervisor', now = Date.now(), fileAsk = null, sweep = null }) {
+// ---- row 17: the watch on the dashboard ------------------------------------------------
+// It only asks and writes down. It starts, stops and restarts nothing.
+// ARMY_DASHBOARD_URL names another address, or `off`. Without it only a real project folder is
+// watched: a copy in the temp folder, or one with no dashboard in it, never asks Rafiul's server.
+const inTemp = (root) => [os.tmpdir(), '/tmp'].some(t => strictlyInside(realish(t), realish(root)))
+export function dashboardUrl(root, env = process.env) {
+  if (env.ARMY_DASHBOARD_URL) return env.ARMY_DASHBOARD_URL === 'off' ? null : env.ARMY_DASHBOARD_URL
+  if (inTemp(root)) return null
+  return fs.existsSync(path.join(root, 'dashboard', 'package.json')) ? 'http://127.0.0.1:7777/' : null
+}
+// Any answer below 500 is a dashboard that works; / answers with a redirect. Never rejects.
+// 30 seconds, because the real one took 7 for its first answer after a quiet time, and over 10 on a
+// busy laptop. One that has exited is refused at once.
+export function askDashboard(url, timeout = 30000) {
+  return new Promise((resolve) => {
+    let req
+    const end = (ok) => { clearTimeout(timer); resolve(ok); if (req) req.destroy() }
+    const timer = setTimeout(() => end(false), timeout)
+    try {
+      req = http.get(url, { agent: false }, (res) => { res.on('error', () => {}); end(res.statusCode < 500) })
+      req.on('error', () => end(false))
+    } catch { end(false) }
+  })
+}
+function noteDashboard({ root, runId, agentId, dashboard, at, now }) {
+  const file = path.join(supDir(root, runId), 'dashboard.json')
+  const was = readJson(file, null) || {}
+  const down = dashboardDown(was, now)
+  const misses = dashboard.ok ? 0 : (was.misses || 0) + 1
+  writeGuarded(root, runId, file, JSON.stringify({ url: dashboard.url, at, misses, since: misses > 1 && was.since ? was.since : at }))
+  if (!dashboard.ok || !down) return []
+  const ev = { at, kind: 'log', level: 'ok', agent: agentId, msg: `supervisor [dashboard back] dashboard: ${dashboard.url} answers again` }
+  appendGuarded(root, runId, path.join(runPath(root, runId), 'events.ndjson'), `${JSON.stringify(ev)}\n`)
+  return [ev]
+}
+
+// `dashboard` is { url, ok } from askDashboard, or null when nobody asked.
+export function tick({ root, runId, agentId = 'supervisor', now = Date.now(), fileAsk = null, sweep = null, dashboard = null }) {
   const at = new Date(now).toISOString()
-  const dir = path.join(root, 'runs', runId)
+  const dir = runPath(root, runId)
   const roster = ensureSupervisorAgent(root, runId)
   if (typeof roster === 'string' && roster.startsWith('impostor')) {
     const flagFile = path.join(supDir(root, runId), 'impostor.json')
@@ -536,13 +635,14 @@ export function tick({ root, runId, agentId = 'supervisor', now = Date.now(), fi
     return { error: roster.slice(10), issues: [], events: [], proposals: [] }
   }
   const released = releaseHeld({ root, runId, now, fileAsk })
+  const back = dashboard ? noteDashboard({ root, runId, agentId, dashboard, at, now }) : []
   const res = analyse(dir, { now, runId })
   if (res.error) return { error: res.error }
 
   // New high and warn flags become one line each in the run's feed, once.
   const seenFile = path.join(supDir(root, runId), 'seen.json')
   const seen = new Set(readJson(seenFile, []))
-  const events = []
+  const events = [...back]
   for (const i of res.issues.filter(x => x.sev !== 'note')) {
     const key = `${i.kind}|${i.who}|${String(i.msg).replace(/\d+m\b/g, 'Nm')}`
     if (seen.has(key)) continue
@@ -598,14 +698,13 @@ export function tick({ root, runId, agentId = 'supervisor', now = Date.now(), fi
   }
 
   // T15.5 for proposals that have no ask yet: written before asks existed, or the
-  // ask failed. One ask each, filed in this run; the ledger records it.
+  // ask failed. One ask each, filed in this run; the ledger records it. One the CLI refused
+  // is recorded in refused-asks.ndjson and not sent again until something about it changes.
   backfillLedger(root, runId, at)
   const asked = new Set(readLines(ledgerPath(root)).filter(x => x.type === 'ask').map(x => x.id))
   for (const w of readLines(ledgerPath(root)).filter(x => x.type !== 'ask' && !asked.has(x.id))) {
     if (!fs.existsSync(path.join(proposalsDir(root), `${w.id}.md`))) continue
-    let askId = null
-    try { askId = (fileAsk || cliAsk)({ root, runId, agentId, id: w.id, proposal: { kind: w.kind || '?' }, file: `docs/proposals/${w.id}.md` }) || null } catch { askId = null }
-    if (askId) { appendGuarded(root, runId, ledgerPath(root), `${JSON.stringify({ type: 'ask', at, id: w.id, askId, runId, late: true })}\n`); asked.add(w.id) }
+    askOnce({ root, runId, agentId, id: w.id, kind: w.kind || '?', at, fileAsk, late: true })
   }
   let digest = null
   try { digest = path.basename(writeDigest({ root, runId, now, repeats, issues: res.issues })) } catch (e) { digest = `failed: ${e.message}` }
@@ -631,9 +730,12 @@ export function loopPid(root, runId) {
   try { return Number(fs.readFileSync(path.join(supDir(root, runId), 'loop.pid'), 'utf8').trim()) } catch { return null }
 }
 
-// The files a loop process has loaded. A loop compares their signature each tick
+// Every file of ours that a loop process loads, directly or through another one
+// (test/loop-kept.test.js follows the imports). A loop compares their signature each tick
 // and restarts when it changes (round 2: a live loop kept running round-0 code).
-export const CODE_FILES = ['supervisor-loop.mjs', 'supervisor-lib.mjs', 'supervise.mjs']
+export const CODE_FILES = ['supervisor-loop.mjs', 'supervisor-lib.mjs', 'supervise.mjs', 'guards.mjs', 'answer-guard.mjs', 'org-lib.mjs']
+// How long a loop waits for its replacement to take the pid file before it goes on itself.
+export const HANDOVER_MS = 20000
 // A content hash, not mtime and size: an edit that keeps both (qa-r2 S6b) still counts.
 export function codeSignature(dir = HERE) {
   return CODE_FILES.map(f => { try { return `${f}:${createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex')}` } catch { return `${f}:missing` } }).join('|')
@@ -654,7 +756,53 @@ export function spawnLoop(root, runId, takeoverPid = null) {
   })
   child.on('error', () => { /* a failed spawn must not crash the CLI after its command */ })
   child.unref()
-  return child.pid
+  return child
+}
+
+// ---- s-nag: whose run is it ------------------------------------------------------
+// A copy of the project used to start a real loop for every running run it had copied, and
+// those loops outlived the work the copy was made for. So a run's folder records where it
+// lives, and only a loop from that place watches it. A folder is recognised by its path or,
+// after the project is moved or renamed, by its inode and birth time, which no copy keeps.
+const homePath = (root, runId) => path.join(supDir(root, runId), 'home.json')
+function folderMark(root, runId) {
+  const dir = fs.realpathSync(runPath(root, runId))
+  const st = fs.statSync(dir)
+  return { path: dir, ino: st.ino, born: st.birthtimeMs }
+}
+export function stampHome(root, runId) {
+  writeGuarded(root, runId, homePath(root, runId), JSON.stringify({ ...folderMark(root, runId), at: new Date().toISOString() }))
+}
+// 'home', 'copy', or 'unknown' for a run from before home.json existed.
+export function homeState(root, runId) {
+  const h = readJson(homePath(root, runId), null)
+  if (!h || typeof h.path !== 'string') return 'unknown'
+  const now = folderMark(root, runId)
+  return h.path === now.path || (h.ino === now.ino && h.born === now.born) ? 'home' : 'copy'
+}
+// Is the process in loop.pid a loop of this very folder? A copied pid file names the
+// original's loop, which is alive but runs from another path.
+function ownLoopAlive(root, runId) {
+  const pid = loopPid(root, runId)
+  if (!pidAlive(pid)) return false
+  const cmd = String(spawnSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout || '')
+  return cmd.includes(`${path.join(realish(root), 'bin', 'supervisor-loop.mjs')} ${runId}`)
+}
+// May this folder's loop watch the run? A run from before home.json is claimed when this
+// folder's own loop is watching it already, or handed it over (takeover); otherwise not.
+export function mayWatch(root, runId, { takeover = false } = {}) {
+  const state = homeState(root, runId)
+  if (state !== 'unknown') return state === 'home'
+  if (!takeover && !ownLoopAlive(root, runId)) return false
+  stampHome(root, runId)
+  return true
+}
+// ---- end s-nag -------------------------------------------------------------------
+
+// A loop started from a test ends with the test. On 31 December one replaced the loop of the live
+// run that way, right after new code landed, and the run went unwatched until the next command.
+export function mayStartLoops(root, env = process.env) {
+  return !Number(env.ARMY_SUPERVISOR_OWNER) || inTemp(root)
 }
 
 // Called by bin/army.mjs after a command. Starts the loop for a running run when
@@ -662,24 +810,27 @@ export function spawnLoop(root, runId, takeoverPid = null) {
 // older code. Never throws: the supervisor must not break the CLI it watches.
 export function ensureLoop(root, runId) {
   try {
-    if (process.env.ARMY_SUPERVISOR === 'off') return null
+    if (process.env.ARMY_SUPERVISOR === 'off' || !mayStartLoops(root)) return null
     let started = null
     if (typeof runId === 'string' && RUN_ID.test(runId)) {
-      const army = readJson(path.join(root, 'runs', runId, 'army.json'), null)
-      if (army && army.phase === 'running' && !pidAlive(loopPid(root, runId))) started = spawnLoop(root, runId)
+      const army = readJson(path.join(runPath(root, runId), 'army.json'), null)
+      if (army && army.phase === 'running' && !pidAlive(loopPid(root, runId)) && mayWatch(root, runId)) started = spawnLoop(root, runId).pid || null
     }
-    for (const id of listRuns(root)) {
-      const army = readJson(path.join(root, 'runs', id, 'army.json'), null)
+    for (const id of listRuns(root)) try {
+      const army = readJson(path.join(runPath(root, id), 'army.json'), null)
       if (!army || ['done', 'stopped'].includes(army.phase)) continue
       const pid = loopPid(root, id)
-      if (pidAlive(pid) && loopIsStale(root, id)) spawnLoop(root, id, pid)
-    }
+      if (pidAlive(pid) && mayWatch(root, id) && loopIsStale(root, id)) spawnLoop(root, id, pid)
+    } catch { /* one bad run folder does not stop the others */ }
     return started
   } catch { return null }
 }
 
-export function writePid(root, runId, pid) {
-  writeGuarded(root, runId, path.join(supDir(root, runId), 'loop.pid'), String(pid))
+// The file's date says how old the code of its loop is (loopIsStale), so a loop that takes
+// the file back passes the time it started.
+export function writePid(root, runId, pid, since = null) {
+  const file = writeGuarded(root, runId, path.join(supDir(root, runId), 'loop.pid'), String(pid))
+  if (since) fs.utimesSync(file, since, since)
 }
 export function clearPid(root, runId) {
   unlinkGuarded(root, runId, path.join(supDir(root, runId), 'loop.pid'))
@@ -687,14 +838,13 @@ export function clearPid(root, runId) {
 
 // ------------------------------------------------------- T15.2 the roster agent
 
-export const SUPERVISOR_ID = 'supervisor'
-export const SUPERVISOR_NAME = 'Supervisor (watcher)'
+export { SUPERVISOR_ID, SUPERVISOR_NAME }
 
 // The supervisor is a real agent in every run it watches: role qa, reporting to the
 // run's manager (the commander when there is none), one per run because the id is
 // fixed. Hired through the CLI like anyone else, so every hire rule applies.
 export function ensureSupervisorAgent(root, runId) {
-  const army = readJson(path.join(root, 'runs', runId, 'army.json'), null)
+  const army = readJson(path.join(runPath(root, runId), 'army.json'), null)
   if (!army || !Array.isArray(army.agents)) return null
   const existing = army.agents.find(a => a.id === SUPERVISOR_ID)
   const head = (army.agents.find(a => a.role === 'manager') || army.agents.find(a => a.role === 'commander') || {}).id
@@ -703,10 +853,10 @@ export function ensureSupervisorAgent(root, runId) {
   if (existing && (existing.role !== 'qa' || existing.department !== 'operations' || (existing.reportsTo || null) !== (head || null))) {
     return `impostor: an agent named supervisor that the supervisor did not hire (role ${existing.role}, reports to ${existing.reportsTo || 'nobody'}, department ${existing.department || '?'})`
   }
-  // An earlier version hired with --assigned-by rafiul, a forged human attribution.
-  // Re-hiring the same id without it clears the field (the CLI merges the record).
-  // A distinct display name: staff-super also shows as "Supervisor" (commander, r2-qafix-super).
-  if (existing && existing.assignedBy !== 'rafiul' && existing.name === SUPERVISOR_NAME) return 'present'
+  // A record already here stays as it is, an old one with a plain name or "assigned by
+  // rafiul" included. `hire` refuses an id already on the run, so trying to correct it
+  // would only be refused again on every pass (th-audit, 30 Dec, s-hire round 1).
+  if (existing) return 'present'
   const cli = path.join(root, 'bin', 'army.mjs')
   if (!fs.existsSync(cli)) return null
   const r = spawnSync(process.execPath, [cli, 'hire', '--run', runId, '--id', SUPERVISOR_ID, '--name', SUPERVISOR_NAME,
@@ -718,12 +868,12 @@ export function ensureSupervisorAgent(root, runId) {
   if (r.status !== 0) return `hire failed: ${String(r.stderr || '').trim().slice(0, 200)}`
   const over = String(r.stderr || '').match(/over the ceiling: (\d+) of (\d+)/)
   if (over) {
-    appendGuarded(root, runId, path.join(root, 'runs', runId, 'events.ndjson'), `${JSON.stringify({
+    appendGuarded(root, runId, path.join(runPath(root, runId), 'events.ndjson'), `${JSON.stringify({
       at: new Date().toISOString(), kind: 'log', level: 'warn', agent: SUPERVISOR_ID,
       msg: `supervisor was added to this run over the machine headcount ceiling (${over[1]} of ${over[2]}). It is the supervisor loop process, not a model session; it was not assigned by Rafiul.`,
     })}\n`)
   }
-  return existing ? 'corrected' : over ? 'hired over ceiling' : 'hired'
+  return over ? 'hired over ceiling' : 'hired'
 }
 
 // ------------------------------------------------- T15.7 never verifies its own fix
@@ -748,13 +898,17 @@ export function selfVerifyRefusal(root, runId, cmd, a) {
       return `--proposal ${id}: no such proposal in docs/proposals/`
     }
   }
-  const army = readJson(path.join(root, 'runs', runId, 'army.json'), null)
+  const army = readJson(path.join(runPath(root, runId), 'army.json'), null)
   if (!army) return null
   if (cmd === 'verdict' && isSup(a.by)) {
     const target = (army.agents || []).find(x => x.id === a.agent)
-    const last = target && (target.reports || [])[target.reports.length - 1]
+    // The report it would rule on: the one it names, else every open one, else the latest.
+    const reps = (target && target.reports) || []
+    const named = a.report === undefined ? null : reps.filter(r => r.id === a.report || (!r.id && r.at === a.report))
+    const open = reps.filter(r => !r.verdict || r.verdict === 'submitted')
+    const ruled = named || (open.length ? open : reps.slice(-1))
     const linked = (army.tasks || []).filter(t => t.owner === a.agent && t.proposal).map(t => t.proposal)
-    const ids = [...new Set([...linked, ...proposalIdsIn(root, last ? `${last.summary} ${last.evidence}` : '')])]
+    const ids = [...new Set([...linked, ...proposalIdsIn(root, ruled.map(r => `${r.summary} ${r.evidence}`).join(' '))])]
     if (ids.length) return `refused: the supervisor may not rule on the fix to its own proposal ${ids[0]}. Its head rules on it, the ordinary way (T15.7).`
   }
   if (cmd === 'task' && a.state === 'done' && (isSup(a.by) || isSup(a.agent))) {
@@ -802,16 +956,17 @@ export function writeDigest({ root, runId, now = Date.now(), repeats = null, iss
   const lines = readLines(ledgerPath(root))
   const written = lines.filter(x => x.type !== 'ask')
   const askOf = new Map(lines.filter(x => x.type === 'ask').map(x => [x.id, x]))
+  const refusedAsk = new Map(readLines(refusedAsksPath(root)).map(x => [x.id, x.reason]))
   const status = (w) => {
     const ask = askOf.get(w.id)
-    if (!ask) return { state: 'no ask filed', answer: null, ask: null }
-    const items = readJson(path.join(root, 'runs', ask.runId, 'approvals.json'), { items: [] }).items || []
+    if (!ask) return { state: refusedAsk.has(w.id) ? `the CLI refused its ask (${refusedAsk.get(w.id)})` : 'no ask filed', answer: null, ask: null }
+    const items = readJson(path.join(runPath(root, ask.runId), 'approvals.json'), { items: [] }).items || []
     const item = items.find(i => i.id === ask.askId)
     if (!item) return { state: 'ask missing', answer: null, ask: ask.askId }
     return { state: item.state === 'open' ? 'open' : decided(item.answer), answer: item.answer, ask: ask.askId, by: item.answeredBy }
   }
   const reps = repeats || findRepeats({ root, now })
-  const own = issues || (analyse(path.join(root, 'runs', runId), { now, runId }).issues || [])
+  const own = issues || (analyse(runPath(root, runId), { now, runId }).issues || [])
   const held = readLines(heldPath(root)).filter(h => h.state === 'held')
   const out = [`# Supervisor digest ${day}`, '', `Written by the supervisor from run ${runId} at ${new Date(now).toISOString()}. One page a day; it proposes and never applies.`, '']
   out.push('## What I saw', '')
@@ -838,7 +993,7 @@ export function writeDigest({ root, runId, now = Date.now(), repeats = null, iss
   for (const c of corrections) out.push(`- ${c.id}: I corrected it on ${c.day}. ${String(c.note).split('\n')[0].replace(/\s+/g, ' ').slice(0, 400)} The full correction is appended to ${c.id}.md.`)
   for (const { w, s } of wrong) out.push(`- ${w.id} ${w.kind || ''}: rejected by ${s.by || '?'}: "${s.answer}"`)
   const refused = readLines(path.join(supDir(root, runId), 'refused.ndjson')).filter(r => localDay(new Date(r.at).getTime()) === day)
-  if (refused.length) out.push('', `I also drafted ${refused.length} proposal(s) today that my own rules refused at creation (runs/${runId}/supervisor/refused.ndjson).`)
+  if (refused.length) out.push('', `I also drafted ${refused.length} proposal(s) today that my own rules refused at creation (${path.relative(root, supDir(root, runId))}/refused.ndjson).`)
   out.push('')
   return writeGuarded(root, runId, path.join(proposalsDir(root), `digest-${day}.md`), out.join('\n'))
 }

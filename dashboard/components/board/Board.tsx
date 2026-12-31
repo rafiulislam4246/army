@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { ChevronRight, CircleDashed } from 'lucide-react'
 import type { BoardModel } from '@/lib/board'
+import type { Run } from '@/lib/types'
 import AgentCard, { DEPT_GLYPH } from './AgentCard'
 import { deptHref, projectHref } from '@/components/drill/summary'
 
@@ -15,6 +16,7 @@ import { deptHref, projectHref } from '@/components/drill/summary'
 
 export default function Board({
   model,
+  runs,
   now,
   active,
   selected,
@@ -23,6 +25,8 @@ export default function Board({
   canDrill = true,
 }: {
   model: BoardModel
+  /** The runs the model was built from: a card needs its run to know whether the person has started. */
+  runs: Run[]
   canAsk: boolean
   /** False on the layout fixture: no real department or project to open. */
   canDrill?: boolean
@@ -85,7 +89,7 @@ export default function Board({
                           <li key={a.id}>
                             <AgentCard
                               agent={a}
-                              runId={p.runId}
+                              run={runs.find((r) => r.runId === p.runId) ?? { runId: p.runId }}
                               canAsk={canAsk}
                               dept={dept.id}
                               now={now}

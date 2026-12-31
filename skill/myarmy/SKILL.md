@@ -867,8 +867,8 @@ path to the same effect.
 without a command that ran and output that was read. No past-tense sentence about work
 not yet executed.
 
-**Named client work is out of scope.** Anything touching an account your CLAUDE.md marks as client work routes to that
-client's own skill instead. Do not
+**Legacy Network client work is out of scope.** Anything touching Dianne, Carl, Glenn,
+Riley or Legacy IQ Brain routes to the `legacy-client-reply` skill instead. Do not
 staff a team on it.
 
 ---

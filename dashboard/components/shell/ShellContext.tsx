@@ -1,11 +1,11 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Company, Run, Snapshot } from '@/lib/types'
 import { useReducedMotion, useSnapshot } from '@/lib/useSnapshot'
 import type { CompanyIndexed } from '@/components/drill/useBoardData'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { defaultRunId, runIdFromPath } from './pickRun'
+import { frontRun, runIdFromPath } from './pickRun'
 import { flagsFrom, type FlagsState } from './flagsState'
 
 // One live feed for the whole shell. The board, the wall, the office and every
@@ -34,6 +34,11 @@ const Ctx = createContext<ShellState | null>(null)
 
 const RUN_KEY = 'army.shell.run'
 const PAUSE_KEY = 'army.board.motionPaused'
+
+/** The run this tab was opened on or last had in front: the address first, then the tab's memory. */
+function tabRunId(): string | null {
+  return runIdFromPath(window.location.pathname) ?? new URLSearchParams(window.location.search).get('run') ?? window.sessionStorage.getItem(RUN_KEY)
+}
 
 export function ShellProvider({ children }: { children: ReactNode }) {
   const { snap, connected, lastUpdate } = useSnapshot(false)
@@ -64,8 +69,6 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   }, [runParam])
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get('run')
-    setRunId(q || window.sessionStorage.getItem(RUN_KEY))
     const p = window.sessionStorage.getItem(PAUSE_KEY)
     if (p === '1') setMotionPausedRaw(true)
   }, [])
@@ -90,18 +93,31 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; clearInterval(t) }
   }, [])
 
-  // The picked run, else the newest running run that is not a throwaway, else the newest.
-  const run = useMemo(() => {
-    if (!snap.runs.length) return null
-    const picked = runId ? snap.runs.find((r) => r.runId === runId) : null
-    if (picked) return picked
-    const id = defaultRunId(snap.runs)
-    return snap.runs.find((r) => r.runId === id) ?? null
-  }, [snap.runs, runId])
+  // The run in front (pickRun.ts frontRun). Whatever is first shown becomes this tab's pick, so
+  // a run that is updated later never takes its place under something he is typing.
+  // tabRunId is read here, not kept in state by an effect: that state arrives after the first
+  // snapshot is drawn, and the wrong run would be in front, and then stay there.
+  const held = useRef<Run | null>(null)
+  const run = useMemo(
+    () => frontRun(snap.runs, runId ?? (snap.runs.length ? tabRunId() : null), held.current),
+    [snap.runs, runId],
+  )
+  useEffect(() => {
+    held.current = run
+    if (!run || run.runId === runId) return
+    setRunId(run.runId)
+    window.sessionStorage.setItem(RUN_KEY, run.runId)
+  }, [run, runId])
 
   const selectRun = useCallback((id: string) => {
     setRunId(id)
     window.sessionStorage.setItem(RUN_KEY, id)
+    // An address that names a run names the one in front, so Staffing, which reads it there,
+    // and a reload both stay on what he picked.
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('run')) return
+    url.searchParams.set('run', id)
+    window.history.replaceState(null, '', url)
   }, [])
   const toggleMotion = useCallback(() => {
     setMotionPausedRaw((p) => {

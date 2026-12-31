@@ -4,6 +4,11 @@
 agents alive and nothing happening. Rafiul: "proper architecture plan kore apply koro
 arokom aro ja bug samne hoite pare all find kore fix koro."*
 
+**Status, 30 December 2026:** the fixes for B1 to B7 are in `bin/army.mjs`, `bin/guards.mjs` and the
+supervisor, with 30 passing tests in `test/liveness.test.js`. They were built in run
+`2026-12-29-army-the-guards-close-what-is-open-count`, where three of the tasks (`r5-live-b4b3`,
+`r5-live-b1b2b7`, `r5-live-b5`) still wait for a ruling. Nothing here needs building again.
+
 Everything in this file was measured in the running system on 29 December between
 10:37Z and 10:57Z. Nothing here is inferred from how the code reads.
 

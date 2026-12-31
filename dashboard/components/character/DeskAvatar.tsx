@@ -30,6 +30,8 @@ export interface DeskAvatarProps {
   size?: number
   /** Accessible name, e.g. the agent's display name. */
   name?: string
+  /** Said in place of the pose's own word, when the page knows better: the pose is for the eye only. */
+  word?: string
   /** Clock for the 20m rule; defaults to now. Pass the page clock to stay in step with the office. */
   now?: number
   className?: string
@@ -42,7 +44,7 @@ export function cardPoseFor(role: AvatarRole, state: AgentState | undefined, las
   return restPose({ state: state ?? 'idle', lastBeat: lastBeat ?? null }, now)
 }
 
-export function DeskAvatar({ agentId, role, state, lastBeat, size = 88, name, now, className, style }: DeskAvatarProps) {
+export function DeskAvatar({ agentId, role, state, lastBeat, size = 88, name, word: said, now, className, style }: DeskAvatarProps) {
   const colours = useBrandColours()
   const pose = cardPoseFor(role, state, lastBeat, now ?? Date.now())
   const look = useMemo(() => {
@@ -68,7 +70,7 @@ export function DeskAvatar({ agentId, role, state, lastBeat, size = 88, name, no
     return () => { live = false }
   }, [look, colours, pose, agentId])
 
-  const word = POSE_WORD[pose]
+  const word = said ?? POSE_WORD[pose]
   const label = role === 'rafiul' ? `${name ?? 'Rafiul'}, at his desk` : `${name ?? agentId}, ${word}`
   const ready = src && look && src.key === look.key
   return (

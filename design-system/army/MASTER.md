@@ -213,8 +213,11 @@ motion lives in the office. `prefers-reduced-motion: reduce` removes every trans
 - Connectors: dashed, `stroke: var(--nx-line)` (or `--nx-border-strong` if too faint),
   1.5px, `stroke-dasharray: 4 4`. No curves.
 - No tab control, no view toggle: one view.
-- 390px: the tree scrolls horizontally inside its own container (`overflow-x: auto`); the
-  page itself has no horizontal scroll; cards never shrink below 40px height.
+- Every width, 390px included: the tree never scrolls on load. It opens fitted, with every
+  person on one screen at any headcount (Rafiul's order `msg-my8gu2sm-c21k`). Zoom is his to
+  change from there, and a tree he has zoomed in on may pan inside its own container.
+- The 11px text floor is about what the system ships. Zooming in never puts text under 11px;
+  the fitted view and zooming out may go smaller.
 
 ### Buttons
 

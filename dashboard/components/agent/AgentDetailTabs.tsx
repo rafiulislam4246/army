@@ -5,6 +5,8 @@ import { ON_DUTY, since, stampOf, timeLeft, TIER_LABEL } from '@/lib/format'
 import { permissionsFor, SCOPES, summarise, type CapabilityMatrix } from '@/lib/permissions'
 import type { AgentExt, AgentExtra, RunExt } from './AgentDetail'
 import { designationLabel, kindWord, personOverview, plainEvent, plainOr, splitPlain } from '@/lib/plain'
+import { isOpenReport, roundsText, runEnded } from '@/lib/reports'
+import { notStarted, NOT_STARTED, shownState } from '@/lib/started'
 import { Detail } from '@/components/shell/Detail'
 
 type Load = 'loading' | 'ok' | 'failed'
@@ -70,7 +72,6 @@ export function OverviewTab({
   // Send-backs and round come from the reports themselves (M5 writes a verdict and
   // a round on each), so they are measured even where the counters are absent.
   const sentBack = agent.reports.filter((x) => x.verdict === 'rejected' || (x.verdict as string) === 'changes-requested').length
-  const lastRound = [...agent.reports].reverse().map((x) => (x as { round?: number }).round).find((n) => typeof n === 'number')
 
   // Who this person is, in plain sentences. Opens the tab before any field table.
   const doingHead = splitPlain(agent.task).head
@@ -78,7 +79,7 @@ export function OverviewTab({
   const overview = personOverview({
     role: extra?.roleText ?? null,
     skills: extra?.skills ?? null,
-    state: agent.state,
+    state: shownState(run, agent),
     doing: doingHead,
     bossName,
   })
@@ -102,7 +103,7 @@ export function OverviewTab({
         <Row k="Reports to" v={boss ? boss.name : agent.reportsTo ?? 'Rafiul'} />
         <Row k="Assigned by" v={agent.assignedBy ?? NOT_SET} mono />
         <Row k="Model" v={agent.model ?? NOT_SET} mono />
-        <Row k="State" v={agent.state} />
+        <Row k="State" v={notStarted(run, agent) ? NOT_STARTED : agent.state} />
         <Row k="Doing now" v={agent.task || 'No task filed'} />
         <Row k="Started" v={stampOf(agent.startedAt)} />
         <Row k="Time left" v={left.text} />
@@ -112,7 +113,7 @@ export function OverviewTab({
           k="Sent back"
           v={agent.reports.length === 0 ? 'no reports yet' : `${sentBack} ${sentBack === 1 ? 'time' : 'times'} in ${agent.reports.length} ${agent.reports.length === 1 ? 'report' : 'reports'}`}
         />
-        <Row k="Round" v={typeof lastRound === 'number' ? `${lastRound} of 3` : typeof agent.round === 'number' ? `${agent.round} of 3` : 'not recorded'} />
+        <Row k="Round" v={roundsText(agent, run) ?? (typeof agent.round === 'number' ? `${agent.round} of 3` : 'not recorded')} />
       </div>
 
       <div>
@@ -311,7 +312,7 @@ export function ReportsTab({ run, agent }: { run: RunExt; agent: AgentExt }) {
               <div className="report-item" key={`${r.at}-${i}`}>
                 {(() => { const p = plainOr(r.summary, names, 'Written in technical shorthand before plain summaries were required. The original is under Technical detail.'); return <><div className="report-sum">{p.head || 'No summary was written'}</div><Detail text={p.detail} /></> })()}
                 <div className="report-meta">
-                  {stampOf(r.at)} · to {r.to ? names.get(r.to) ?? r.to : 'the person they report to'} · {VERDICT_WORD[r.verdict] ?? r.verdict}
+                  {stampOf(r.at)} · to {r.to ? names.get(r.to) ?? r.to : 'the person they report to'} · {isOpenReport(r) && runEnded(run) ? 'Never checked: the run has ended' : VERDICT_WORD[r.verdict || 'submitted'] ?? r.verdict}
                   {r.verifiedBy ? ` by ${names.get(r.verifiedBy) ?? r.verifiedBy}` : ''}
                 </div>
                 {typeof (r as { round?: number }).round === 'number' && (r as { round?: number }).round! > 0 ? <div className="report-meta">sent back {(r as { round?: number }).round} of 3 times before it comes to you</div> : null}

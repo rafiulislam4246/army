@@ -231,14 +231,14 @@ function spawnSupervisor(runId) {
 // These checks bind each claimed identity to its place in the chain.
 
 const CHAIN = [
-  { id: 'commander', name: 'Commander', role: 'commander', title: 'Commander', reportsTo: null, department: 'executive', skills: [] },
-  { id: 'mgr', name: 'Mgr', role: 'manager', title: 'Manager', reportsTo: 'commander', department: 'executive', skills: [] },
-  { id: 'th-core', name: 'Core head', role: 'tech-head', title: 'Head', reportsTo: 'mgr', skills: ['code-review-and-quality'] },
-  { id: 'th-other', name: 'Other head', role: 'tech-head', title: 'Head', reportsTo: 'mgr', skills: ['code-review-and-quality'] },
-  { id: 'staff-a', name: 'Staff A', role: 'staff', title: 'Builder', reportsTo: 'th-core', skills: [] },
-  { id: 'staff-b', name: 'Staff B', role: 'staff', title: 'Builder', reportsTo: 'th-core', skills: [] },
-  { id: 'qa-gates', name: 'QA', role: 'qa', title: 'QA', reportsTo: 'mgr', skills: ['doubt-driven-development'] },
-  { id: 'staff-q', name: 'Staff Q', role: 'staff', title: 'Odd', reportsTo: 'qa-gates', skills: [] },
+  { id: 'commander', name: 'Commander', role: 'commander', designation: 'chief-of-staff', title: 'Commander', reportsTo: null, department: 'executive', skills: [] },
+  { id: 'mgr', name: 'Mgr', role: 'manager', designation: 'delivery-manager', title: 'Manager', reportsTo: 'commander', department: 'executive', skills: [] },
+  { id: 'th-core', name: 'Core head', role: 'tech-head', designation: 'architect', title: 'Head', reportsTo: 'mgr', skills: ['code-review-and-quality'] },
+  { id: 'th-other', name: 'Other head', role: 'tech-head', designation: 'architect', title: 'Head', reportsTo: 'mgr', skills: ['code-review-and-quality'] },
+  { id: 'staff-a', name: 'Staff A', role: 'staff', designation: 'software-developer', title: 'Builder', reportsTo: 'th-core', skills: [] },
+  { id: 'staff-b', name: 'Staff B', role: 'staff', designation: 'software-developer', title: 'Builder', reportsTo: 'th-core', skills: [] },
+  { id: 'qa-gates', name: 'QA', role: 'qa', designation: 'qa-analyst-and-tester', title: 'QA', reportsTo: 'mgr', skills: ['doubt-driven-development'] },
+  { id: 'staff-q', name: 'Staff Q', role: 'staff', designation: 'software-developer', title: 'Odd', reportsTo: 'qa-gates', skills: [] },
 ]
 const chainRun = () => sb.newRun({ agents: CHAIN })
 const reportAs = (runId, agent) =>
@@ -427,4 +427,73 @@ test('round reset: the round never goes down across a supersede at round 0', () 
   sendBack(runId, 'x'); fileReport(runId, 'again'); fileReport(runId, 'again 2'); sendBack(runId, 'y')
   const rounds = reportsOf(runId, 'staff-a').map(r => r.round)
   for (let i = 1; i < rounds.length; i++) assert.ok(rounds[i] >= rounds[i - 1], `round went down: ${rounds.join(', ')}`)
+})
+
+// ---- a-verdictat (audit C1, 30 Dec 2026): a ruling carries the time it was made. Before
+// this a report recorded when it was filed and never when it was ruled on.
+
+const ruleOn = (runId, verdict) => sb.run('verdict', '--run', runId, '--agent', 'staff-a', '--verdict', verdict, '--by', 'th-test',
+  ...(verdict === 'accepted' ? ['--evidence', 'my rerun -> 3 pass, 0 fail'] : ['--reason', 'test 2 fails on my rerun']))
+
+for (const verdict of ['accepted', 'changes-requested', 'rejected']) {
+  test(`verdictAt: a report ruled ${verdict} records when it was ruled, as an ISO time`, () => {
+    const runId = sb.newRun()
+    fileReport(runId)
+    const from = Date.now()
+    const v = ruleOn(runId, verdict)
+    const to = Date.now()
+    assert.equal(v.code, 0, v.err)
+    const r = reportsOf(runId, 'staff-a')[0]
+    assert.equal(r.verdict, verdict)
+    assert.equal(new Date(r.verdictAt).toISOString(), r.verdictAt, 'not an ISO time')
+    const at = Date.parse(r.verdictAt)
+    assert.ok(at >= from && at <= to, `verdictAt ${r.verdictAt} is not the time of the ruling`)
+    assert.ok(Date.parse(r.at) <= from, 'the filing time was overwritten')
+  })
+}
+
+test('verdictAt: only a ruling sets it; an open, a superseded and a refused one have none', () => {
+  const runId = sb.newRun()
+  fileReport(runId, 'first')
+  assert.equal('verdictAt' in reportsOf(runId, 'staff-a')[0], false, 'an unruled report carries a ruling time')
+  fileReport(runId, 'second')
+  const self = sb.run('verdict', '--run', runId, '--agent', 'staff-a', '--verdict', 'rejected', '--by', 'staff-a', '--reason', 'x')
+  assert.notEqual(self.code, 0)
+  const [first, second] = reportsOf(runId, 'staff-a')
+  assert.equal(first.verdict, 'superseded')
+  assert.equal('verdictAt' in first, false, 'superseded is not a ruling')
+  assert.equal('verdictAt' in second, false, 'a refused verdict left a ruling time')
+})
+
+test('verdictAt: a later round does not move the time of an earlier ruling', () => {
+  const runId = sb.newRun()
+  fileReport(runId, 'first')
+  assert.equal(ruleOn(runId, 'changes-requested').code, 0)
+  const was = reportsOf(runId, 'staff-a')[0].verdictAt
+  fileReport(runId, 'second')
+  assert.equal(ruleOn(runId, 'accepted').code, 0)
+  const [first, second] = reportsOf(runId, 'staff-a')
+  assert.ok(was)
+  assert.equal(first.verdictAt, was)
+  assert.ok(second.verdictAt > first.verdictAt)
+})
+
+test('verdictAt: a run recorded before the field existed still reads, and is not back-filled', () => {
+  const runId = sb.newRun()
+  fileReport(runId, 'first')
+  assert.equal(ruleOn(runId, 'changes-requested').code, 0)
+  const file = path.join(sb.root, 'runs', runId, 'army.json')
+  const old = JSON.parse(fs.readFileSync(file, 'utf8'))
+  for (const a of old.agents) for (const r of a.reports) delete r.verdictAt
+  fs.writeFileSync(file, JSON.stringify(old, null, 2))
+  for (const argv of [['state', '--run', runId], ['resume', '--run', runId, '--agent', 'staff-a'], ['run:list']]) {
+    const r = sb.run(...argv)
+    assert.equal(r.code, 0, `${argv[0]}: ${r.err}`)
+  }
+  assert.match(spawnSupervisor(runId), /reports\s+1 filed, 0 accepted, 1 rejected/)
+  fileReport(runId, 'second')
+  assert.equal(ruleOn(runId, 'accepted').code, 0)
+  const [first, second] = reportsOf(runId, 'staff-a')
+  assert.equal('verdictAt' in first, false, 'a time nobody recorded was made up')
+  assert.ok(second.verdictAt)
 })

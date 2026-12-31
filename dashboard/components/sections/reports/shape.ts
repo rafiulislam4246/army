@@ -7,13 +7,14 @@
 //   round          send-backs so far; a send-back adds one, so a sent-back report
 //                  already carries the round it opened (round 3 goes to Rafiul)
 
-export type ReportStatus = 'waiting' | 'accepted' | 'sent-back' | 'superseded'
+export type ReportStatus = 'waiting' | 'accepted' | 'sent-back' | 'superseded' | 'unchecked'
 
 export const STATUS_WORD: Record<ReportStatus, string> = {
   waiting: 'Waiting to be checked',
   accepted: 'Checked and accepted',
   'sent-back': 'Sent back for changes',
   superseded: 'Replaced by a newer one',
+  unchecked: 'Never checked',
 }
 
 export interface RawReport {
@@ -30,7 +31,7 @@ export interface RawReport {
 }
 
 interface RawAgent { id: string; name?: string; reports?: RawReport[] }
-interface RawRun { agents?: RawAgent[] }
+interface RawRun { phase?: string; agents?: RawAgent[] }
 
 export interface ReportRow {
   key: string
@@ -65,10 +66,12 @@ const text = (s: unknown): string | null => (typeof s === 'string' && s.trim() ?
 
 export function reportRows(run: RawRun | null | undefined): ReportRow[] {
   const rows: ReportRow[] = []
+  const ended = run?.phase === 'done' || run?.phase === 'stopped'   // lib/reports.ts runEnded: nothing waits there
   for (const a of run?.agents ?? []) {
     const reports = Array.isArray(a.reports) ? a.reports : []
     reports.forEach((r, i) => {
-      const status = reportStatus(r.verdict)
+      const filed = reportStatus(r.verdict)
+      const status = ended && filed === 'waiting' ? 'unchecked' : filed
       const ruled = status === 'accepted' || status === 'sent-back'
       const round = typeof r.round === 'number' ? r.round : 0
       const claim = r.claimEvidence !== undefined ? text(r.claimEvidence) : ruled ? null : text(r.evidence)
@@ -95,8 +98,8 @@ export function reportRows(run: RawRun | null | undefined): ReportRow[] {
   return rows.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0))
 }
 
-export function reportCounts(rows: { status: ReportStatus }[]): Record<ReportStatus, number> & { total: number } {
-  const c = { waiting: 0, accepted: 0, 'sent-back': 0, superseded: 0, total: 0 }
-  for (const r of rows) { c[r.status] += 1; c.total += 1 }
+export function reportCounts(rows: { status: ReportStatus }[]): Record<Exclude<ReportStatus, 'unchecked'>, number> & { total: number; unchecked?: number } {
+  const c: ReturnType<typeof reportCounts> = { waiting: 0, accepted: 0, 'sent-back': 0, superseded: 0, total: 0 }
+  for (const r of rows) { c[r.status] = (c[r.status] ?? 0) + 1; c.total += 1 }
   return c
 }

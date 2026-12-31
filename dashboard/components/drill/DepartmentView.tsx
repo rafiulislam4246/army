@@ -75,7 +75,7 @@ export default function DepartmentView({ deptId, data, now }: { deptId: string; 
                     </span>
                     <span className="pcard-id mono">{p.runId}</span>
                     <span className="pcard-people">
-                      {p.agents.length} from {name} · {stateWords(p.agents, now)}
+                      {p.agents.length} from {name} · {stateWords(p.agents, now, run ?? {})}
                     </span>
                     <span className="pcard-foot mono">
                       {run ? `${run.agents.length} on the whole project · updated ${since(run.updatedAt, now)}` : ''}

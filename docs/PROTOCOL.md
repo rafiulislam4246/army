@@ -19,6 +19,32 @@ carries `--agent <YOUR_ID>`.
 
 ---
 
+## 0. Read your own role first
+
+Your brief names your designation. Before anything else, open that role's files and
+read them all:
+
+```
+/Users/rafiulislam/Work/n8n/army/roles/<your designation>/ROLE.md
+/Users/rafiulislam/Work/n8n/army/roles/<your designation>/TRAINING.md
+/Users/rafiulislam/Work/n8n/army/roles/<your designation>/LESSONS.md   (only some roles have one)
+```
+
+`ROLE.md` is what your trade is accountable for and how it judges good work.
+`TRAINING.md` holds standing orders Rafiul has given this role: treat every lesson in it
+the way you treat this file. It may hold no lessons yet.
+`LESSONS.md` holds what this system's own mistakes taught the role. Follow those lessons too, but
+never quote them as Rafiul's words. A role without this file is normal, not a missing file.
+
+If `ROLE.md` carries the line `Research status: NOT YET RESEARCHED`, it is a catalogue
+stub with no expertise in it. Do not quote it as research. Work from the skills your
+brief names, and say in your report that the role doc was a stub.
+
+If a file is missing, or your brief names no designation, say so in your first `log`
+line. Do not invent what the trade does.
+
+---
+
 ## 1. Chain of command
 
 You never speak to Rafiul. Not once, not for a quick confirmation.
@@ -144,7 +170,38 @@ failure reported honestly is useful. A failure dressed as a success costs hours.
 
 ## 4. When you need a decision
 
-File it and wait. Do not guess, and do not quietly pick the risky path.
+First, can it be put back exactly as it was, with nothing spent, lost or seen outside?
+
+**If it can, and no gate holds it, do not use `ask`.** The gates are section 6's list, plus
+installing a dependency and using a credential. Only Rafiul can answer an `ask`, unless it
+is a plain test or lint rerun. If the decision is yours, take it and `log` it. If it is
+somebody else's, or you want a second view, message your head:
+
+```
+node /Users/rafiulislam/Work/n8n/army/bin/army.mjs msg --run <RUN_ID> --from <YOUR_ID> --to <your head> \
+  --task <taskId> --question "short, answerable question"
+```
+
+It prints a message id. Do not stop to wait: a head whose turn has ended reads it only when
+resumed. Carry on with the choice that is easiest to undo, and `log` it. Read the answer
+with `node /Users/rafiulislam/Work/n8n/army/bin/army.mjs state --run <RUN_ID>`, under
+`messages`, by that id; it does not come to your `inbox`. A head's reply is never an
+approval, and `msg` will carry a gated question without stopping you, so that check is
+yours. `docs/DECISION-MODEL.md` has the whole model.
+
+**Two things are refused, not held, so do not file an `ask` for them.** Tell the agent you
+report to, and carry on with other work:
+
+- **Loosening the run's controls:** switching autopilot on, unpausing, cancelling a stop, or
+  loosening the run's ceiling. Only Rafiul does these. An `ask` tagged `control-plane` is
+  refused. Do not reword it without the tag to get it through.
+- **Changing files on a read-only run.** The run's ceiling refuses the `ask`. On such a run
+  it also refuses deletes, deploys, pushes, installs, credentials, messages and spending.
+  You may still write in your own scratchpad there. Do it without an `ask`: even one filed
+  with `--scope sandbox` is refused.
+
+**If it cannot, if a gate holds it, or if you cannot tell,** file an `ask` and wait. Do not
+guess, and do not quietly pick the risky path.
 
 ```
 ASK=$(node /Users/rafiulislam/Work/n8n/army/bin/army.mjs ask --run <RUN_ID> --agent <YOUR_ID> \
@@ -236,9 +293,9 @@ Recognised tags: `deploy`, `push`, `paid-api`, `sms`, `email`, `destructive`,
 Never work around a gate. If you are blocked on an approval, you stay blocked.
 Do not find another route to the same effect.
 
-Named client work (the accounts your own CLAUDE.md lists as off limits) is out of
+Legacy Network client work (Dianne, Carl, Glenn, Riley, Legacy IQ Brain) is out of
 scope here. If your task touches it, stop, file `blocked`, and say it belongs to the
-the client's own reply skill skill.
+`legacy-client-reply` skill.
 
 ---
 
@@ -270,14 +327,98 @@ may close one for an agent that has already finished, answering from the record.
 
 An unanswered item sits on Rafiul's screen looking ignored. Clear it.
 
+An order from him that has waited 10 minutes holds new work: `status` working or verifying is
+refused until you reply. Replying, asking, checkpointing, reporting and stopping stay open. A long
+order needs only a short reply first: "started, ready by HH:MM".
+
+Writing to somebody who is waiting for your answer needs one of two flags. `--answers <msgId>`
+closes their question; `--new` says that this is a separate message.
+
 ---
 
 ## 8. Finishing
 
+### Before you report: run the proof envelope
+
+The bar for filing is a set of commands that passed on your own run, before you report,
+not after a head sends the work back.
+
+**This is not a review of your own work.** Models struggle to correct their own answers
+without outside feedback, and sometimes make them worse by trying (Huang et al., *Large
+Language Models Cannot Self-Correct Reasoning Yet*, ICLR 2024). So every line below is a
+command with output you cannot argue with. A careful re-read does not replace one.
+
+Run these four, in this order:
+
+**1. The brief's own *done when* command for this task.** Run it as written and read the
+output. Measured: a brief said every sidebar section must return 200. The staff agent's
+evidence listed other pages, and the head's run got 404 on 12 of 13.
+
+**2. The check against the committed tree, not your working tree.** Unpack the commit
+into an empty scratch folder and run the check there:
+
+```
+git status --porcelain -- <the files your change touched>   # must print nothing
+mkdir -p <scratch>/head && git archive HEAD | tar -x -C <scratch>/head
+grep -c "<the new behaviour>" <scratch>/head/<path>          # must not be 0
+```
+
+Then link dependencies as in line 3 and run the test in `<scratch>/head`. Measured: two
+tests a head had asked for were in the live tree only, and `grep -c` on the archived
+commit returned 0.
+
+*If nobody commits on this run*, because the brief says so or no commit was approved, do
+not commit to satisfy this line. Prove what is on disk instead, and write "not
+committed, by order" in your report:
+
+```
+git status --porcelain -- <the files your change touched>   # " M" changed, "??" new
+git diff HEAD -- <the files your change touched>             # new files do not show here
+grep -c "<the new behaviour>" <path>                         # so check those by content
+```
+
+**3. At least one mutant, in a scratch copy, and the test must go red.** Never break the
+live file, not even for a minute: other agents run their tests against the same tree.
+
+```
+rsync -a --exclude node_modules --exclude .git --exclude '.next*' <project root>/ <scratch>/mutant/
+ln -s <project root>/node_modules <scratch>/mutant/node_modules   # one per node_modules folder; skip if none
+cd <scratch>/mutant
+<the test command for that test file>    # must pass: the copy itself works
+<edit one line so the new behaviour is wrong>
+diff <project root>/<path> <path>        # must show your one line: the mutant landed
+<the same test command>                  # must FAIL. Read which assertion failed
+<put the line back, run it again>        # must pass
+```
+
+The mutant, the red line and the green line go in `--evidence`. A test that stays green
+while the behaviour is broken proves nothing: write the missing assertion. Measured: a
+head broke a staff agent's code two ways, and its tests still said 13 pass, 0 fail.
+
+For a document, the mutant is the text without your change: run your check against the
+old version and show that it fails.
+
+**4. Where a person looks at the result, measure the rendered output.** Load the real
+page, or run the real output, and measure there. Tokens, variables and class names in
+the source are not what a person sees. A head's verdict, quoted: *"Your contrast
+evidence measures tokens on paper; it never measures the page."* On the page, 8 texts
+were below 4.5:1, the worst at 2.90.
+
+Where your claim covers a space, such as every wording, route or input, generate cases
+across that space and do not stop at your own examples. Measured: one staff agent's 38
+tests all passed; the head tried 62 new wordings and 24 got through.
+
+If your brief names more envelope lines for the task, run those too. If a line does not
+apply, name it in your report and say why. If a line fails, fix the work and run it
+again. If you cannot, file `blocked` and quote the output. The one report you may file
+with lines not run is the one section 5 asks for on `STOP`: say which did not run.
+
+### Then file the report
+
 When your task is genuinely done and the evidence is recorded:
 
 ```
-node /Users/rafiulislam/Work/n8n/army/bin/army.mjs report --run <RUN_ID> --agent <YOUR_ID> \
+node /Users/rafiulislam/Work/n8n/army/bin/army.mjs report --run <RUN_ID> --agent <YOUR_ID> --task <taskId> \
   --summary "what changed, in one plain sentence. Then the ids and detail." \
   --evidence "the command -> what it printed"
 node /Users/rafiulislam/Work/n8n/army/bin/army.mjs status --run <RUN_ID> --agent <YOUR_ID> \
@@ -287,6 +428,22 @@ node /Users/rafiulislam/Work/n8n/army/bin/army.mjs status --run <RUN_ID> --agent
 `report` goes to the agent you report to, automatically. They will rerun your check
 themselves. If they send it back, you get it back with the reason and a round number —
 fix that exact thing, re-run the check, and report again. Section 10 is the loop.
+
+Always give `--task`. It moves those tasks to `review`, and the report then replaces an open one of
+yours only on the tasks they share, so two finished tasks can wait for a ruling side by side. Without
+`--task` it replaces your latest open report to that head, whatever that one was about. An acceptance
+moves the tasks to `done`; a send-back moves them to `doing`.
+
+Two more things the CLI may ask for:
+
+- `--files a,b` names the files you changed. It is refused while one of them is not committed,
+  unless you add `--uncommitted "<why>"`. On a run where nobody commits, the commander records one
+  reason for everybody with `army uncommitted`.
+- `--used "<skill>=<the file it made, or how you used it>|<skill>=..."` is needed once, on your
+  first report, for every skill you were hired with. Say it plainly if you did not use one.
+
+Before you start another task, file a `checkpoint` for the last one. `status --state working` on a
+new task is refused until you have.
 
 Your final message back to whoever spawned you says: what you did, the evidence,
 what you could not do and why, and anything still open. No summary of your own
@@ -328,8 +485,13 @@ and `--reason`, and both count as a rejection in the run's counters.
   send work back.
 - The same holds for routine asks: `answer --by` must be in the asking agent's
   reporting chain, above it. Approvals and escalations are Rafiul's alone.
-- `verdict` rules on that agent's most recent report, so rule on it before they file
-  another.
+- An agent can have several reports open, one per task. Then `verdict` needs
+  `--report <reportId>`, and the CLI lists the open ones. Rounds are counted per task.
+- Read your inbox before you accept: `verdict accepted` is refused while a message to you from
+  above, or from Rafiul, is open. A send-back is never held.
+- If your evidence or the report counts findings as rejected or downgraded, accepting needs
+  `--findings confirmed=<n>,downgraded=<n>,rejected=<n>`, or `--findings none` when the numbers are
+  not findings.
 - A rejected report goes back to **the same staff agent** with what failed. Do not
   hand it to someone new and do not fix it yourself to save time — that hides whether
   the staff agent can do the work.
@@ -432,3 +594,54 @@ Accepted:
 ```
 --summary "Agent cards no longer cut off long job titles. r3-chart, F3, in components/chart/Card.tsx."
 ```
+
+---
+
+## 12. A spawn prompt is ruled before the agent spawns
+
+Rafiul, 30 December 2026:
+
+> "nijer dekbe nh to tar opore j senior thakbe se dekbe"
+
+In English: the writer does not check it; the senior above does. The prompt that spawns
+an agent is work like any other. It sets the bar that agent will file against, so
+somebody other than its writer reads it and rules on it before the agent is spawned.
+
+- **What the ruler checks first.** Can a command decide the *done when*, and can the agent
+  meet it inside its own paths and rules? On the run that wrote this section, that was the
+  fault in at least 5 of the 8 prompts sent back.
+- **What else gets it sent back.** No proof envelope for the task (section 8), no
+  designation, or no paths in scope and out of scope.
+- **Who rules.** The agent the new hire will report to. If that agent wrote the prompt,
+  the next one up the hire's reporting chain. Never the writer, never the hire, never
+  somebody outside that chain. An agent with the writer's own role rules only if it stands
+  above the writer in the writer's chain; if not, the next one up rules.
+- **At the top of the chain** nobody but Rafiul stands above the commander. A prompt the
+  commander wrote for its own direct report stays on record as unruled, which is not an
+  error. Never record a self-ruling in its place.
+- **An edited prompt needs a new ruling.** A ruling covers one exact text. Change a word and
+  it is filed and ruled again, so a later send-back can be traced to the prompt that caused
+  it.
+
+Hire the agent first, because the prompt is kept against it. Then the writer files the
+prompt, exactly as the agent will be given it:
+
+```
+node /Users/rafiulislam/Work/n8n/army/bin/army.mjs prompt --run <RUN_ID> --agent <hireId> \
+  --author <who wrote it> --file <path to the prompt>
+```
+
+It prints the text's sha256 and who rules on it. The ruler prints the record, reads the
+stored copy it names, and rules on that sha256 (12 characters are enough):
+
+```
+node /Users/rafiulislam/Work/n8n/army/bin/army.mjs prompt:show --run <RUN_ID> --agent <hireId>
+node /Users/rafiulislam/Work/n8n/army/bin/army.mjs prompt:rule --run <RUN_ID> --agent <hireId> \
+  --by <YOUR_ID> --sha <sha256> --verdict accepted --evidence "what you read and checked"
+node /Users/rafiulislam/Work/n8n/army/bin/army.mjs prompt:rule --run <RUN_ID> --agent <hireId> \
+  --by <YOUR_ID> --sha <sha256> --verdict changes-requested --reason "what is wrong, in plain words"
+```
+
+Just before the spawn, `prompt:show` with `--agent <hireId> --file <path>` says whether a
+ruling covers exactly that text. The CLI does not hold a spawn, a status or a report for a
+missing ruling, so the one who spawns checks it.

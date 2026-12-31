@@ -1,6 +1,6 @@
 # Architect / Technical Head
 
-Designation `architect` · catalogue row #39 · department **Engineering** (floor 7)
+Designation `architect` · catalogue row #40 · department **Engineering** (floor 7)
 
 Also answers to: `technical-head`
 
@@ -18,7 +18,7 @@ CLI identifier today: `th-build`
 
 Tier: **top** (docs/ROLE-STANDARD.md, section 3)
 
-Research status: RESEARCHED 2026-12-29
+Research status: RESEARCHED 2026-12-30
 
 Researched to `docs/ROLE-STANDARD.md` by the role-docs staff agent of run
 `2026-12-29-army-the-guards-close-what-is-open-count`, replacing the generated stub. A top
@@ -55,6 +55,19 @@ checks the built pieces against it. [S1] [S2] [S3]
 - A design is weighed against named qualities. AWS's six pillars are operational excellence, security, reliability, performance efficiency, cost optimization and sustainability. [S6]
 - Security requirements come from a published standard. OWASP ASVS 5.0.0 is a framework of security requirements for designing, developing and testing web applications and web services. [S8]
 - Where the system is a service, the Twelve-Factor App's factors are a published checklist: one codebase, explicit dependencies, config in the environment, stateless processes, dev and prod kept as similar as possible, among others. [S7]
+
+## How the best in this trade actually work
+
+Methods to run, each with its source and its evidence grade. `strong`: measured, or defined by
+the body that owns it. `weak`: respected guidance with no measurement behind it, so drop it
+when this project's own numbers disagree. Every source here was opened on 30 December 2026.
+
+- **Read at 200 lines an hour or slower before ruling.** Time the review of a design or a diff, and split anything too big to read at that rate in one sitting. In a study of 371 and 246 programs, review at 200 lines of code an hour or less found nearly two-thirds of the defects in design reviews and more than half in code reviews. The limits: the reviewers were developers checking their own small training programs, and the authors say the statistics show a correlation, not a cause. [S13] `strong`
+- **Test the design against scenarios, not against taste (ATAM).** List the qualities the system needs, write each one as a concrete scenario with a stimulus and a response, rank them, then trace the top ones through the design. Record each risk, each sensitivity point and each tradeoff point. A full evaluation has nine steps and typically takes three to four days with a trained team, so on a run do the scenario and tracing steps only. That short form is our cut, and the SEI's page gives no measured result for the method. [S14] `weak`
+- **Make the consumer's expectations the provider's tests (consumer-driven contracts).** Each piece that reads an interface writes down what it relies on as assertions, and the piece that provides the interface runs them on every build. A change that would break a reader then fails before it lands. It is a pattern from one practitioner's 2006 article, with no measurement. The article warns that it adds complexity, needs both sides to agree to it, and does not by itself reduce coupling. [S15] `weak`
+- **Ask DORA's independence questions of every interface.** Can this piece be changed without permission from outside its team, finished without fine-grained coordination, and mostly tested on demand without a shared integrated environment? A no is a coupling to fix or to write into the task order. DORA reports that effective organizational and technical structures are predictors of continuous delivery. That is a prediction and not proof of cause, and the page gives no effect size. [S16] `strong`
+- **One short record per significant decision, never deleted (ADR).** Title, context, decision, status, consequences, in one or two pages kept in the project's repository. List the bad consequences with the good ones. When a decision is reversed, keep the old record and mark it superseded, with a reference to its replacement. The evidence is the author's own report from a few projects, where six to ten developers said they appreciated the context. [S17] `weak`
+- **Approve what definitely improves the system, and label the rest.** Google's reviewer standard is to favour approval once a change definitely improves overall code health, even if it is not perfect. Mark a point of polish "Nit:" so its author knows it is optional, and let technical facts and data overrule opinion. It is Google's own guidance with no measurement on the page. It does not loosen this company's rule: a failed rerun is sent back. [S18] [L2] `weak`
 
 ## In this company
 
@@ -124,9 +137,15 @@ own rerun as `--evidence` and its own id as `--by`. [L2]
 | S10 | https://www.onetonline.org/link/summary/15-1254.00 | O*NET OnLine, Web Developers: tasks | opened 2026-12-29 | "Updated 2026" |
 | S11 | https://www.onetonline.org/link/summary/15-1243.00 | O*NET OnLine, Database Architects: tasks | opened 2026-12-29 | "Updated 2026" |
 | S12 | https://www.w3.org/TR/WCAG22/ | W3C Web Content Accessibility Guidelines 2.2 | opened 2026-12-29 | W3C Recommendation, 12 December 2024 |
-| L1 | docs/ROLE-CATALOGUE.md | rows 38-42; sections 19 (span of control), 21 (who verifies whom) | opened 2026-12-29 | this repo |
+| S13 | https://sites.pitt.edu/~ckemerer/PSP_Data.pdf | Kemerer and Paulk, "The Impact of Design and Code Reviews on Software Quality", IEEE Transactions on Software Engineering, the author's copy | opened 2026-12-30 | 2009 |
+| S14 | https://www.sei.cmu.edu/library/architecture-tradeoff-analysis-method-collection/ | Software Engineering Institute, the ATAM collection page: steps, outputs, duration | opened 2026-12-30 | no date for the description; newest item listed 11 May 2026 |
+| S15 | https://martinfowler.com/articles/consumerDrivenContracts.html | Ian Robinson, "Consumer-Driven Contracts: A Service Evolution Pattern" | opened 2026-12-30 | 12 June 2006 |
+| S16 | https://dora.dev/capabilities/loosely-coupled-teams/ | DORA, the loosely coupled teams capability | opened 2026-12-30 | last updated 20 October 2025 |
+| S17 | https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions | Michael Nygard, "Documenting Architecture Decisions", the article that sets out this ADR format | opened 2026-12-30 | 15 November 2011 |
+| S18 | https://google.github.io/eng-practices/review/reviewer/standard.html | Google engineering practices, "The Standard of Code Review" | opened 2026-12-30 | no date on the page |
+| L1 | docs/ROLE-CATALOGUE.md | rows 39-43; sections 19 (span of control), 21 (who verifies whom) | opened 2026-12-29 | this repo |
 | L2 | docs/PROTOCOL.md | sections 3 (evidence), 6 (hard gates), 9 (verdicts) | opened 2026-12-29 | this repo |
-| L3 | runs/2026-12-29-army-the-guards-close-what-is-open-count/BRIEF.md | "What is already there" and the `th-core` role block | opened 2026-12-29 | this repo |
+| L3 | docs/ORG-PATTERNS.md | sections 1 to 5: the five org shapes and the coordination ceiling | opened 2026-12-29 | this repo |
 
 ## Tried and not used
 

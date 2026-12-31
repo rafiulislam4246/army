@@ -22,7 +22,7 @@ test('every real ROLE.md parses with all five card fields', () => {
   // r5-docs-folders: every catalogue designation but the human Owner has a ROLE.md (was 42).
   const catalogue = JSON.parse(fs.readFileSync(path.join(REPO, 'bin', 'catalogue.json'), 'utf8'))
   assert.equal(slugs.length, catalogue.designations.filter((d) => !d.human).length)
-  assert.equal(slugs.length, 92)
+  assert.equal(slugs.length, 96)
   for (const s of slugs) {
     const c = parseRoleCard(read(s), s)
     assert.equal(c.slug, s)

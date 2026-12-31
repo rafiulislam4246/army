@@ -63,17 +63,19 @@ test('count = open asks + reports waiting for Rafiul; answered asks and reports 
   assert.equal(q.risky, 1)
 })
 
-test('only the latest report of an agent counts, and only while it is unruled', () => {
+test('every report nobody has ruled on counts, also when a newer one of the same agent is accepted or replaced', () => {
   const agents = baseAgents()
   agents[0].reports = [
     { at: iso(T0 - 9000), to: null, summary: 'a', evidence: 'e', verdict: 'submitted' },
     { at: iso(T0 - 8000), to: null, summary: 'b', evidence: 'e', verdict: 'accepted' },
   ]
-  assert.equal(ceoQueue([mkRun('r1', { agents })], undefined, 'r1').count, 0)
-  agents[0].reports.push({ at: iso(T0 - 7000), to: 'rafiul', summary: 'c', evidence: 'e', verdict: 'superseded' })
-  assert.equal(ceoQueue([mkRun('r1', { agents })], undefined, 'r1').count, 0)
-  agents[0].reports.push({ at: iso(T0 - 6000), to: 'rafiul', summary: 'd', evidence: 'e', verdict: 'submitted' })
   assert.equal(ceoQueue([mkRun('r1', { agents })], undefined, 'r1').count, 1)
+  agents[0].reports.push({ at: iso(T0 - 7000), to: 'rafiul', summary: 'c', evidence: 'e', verdict: 'superseded' })
+  assert.equal(ceoQueue([mkRun('r1', { agents })], undefined, 'r1').count, 1)
+  agents[0].reports.push({ at: iso(T0 - 6000), to: 'rafiul', summary: 'd', evidence: 'e', verdict: 'submitted' })
+  assert.equal(ceoQueue([mkRun('r1', { agents })], undefined, 'r1').count, 2)
+  agents[0].reports[0].verdict = agents[0].reports[3].verdict = 'accepted'
+  assert.equal(ceoQueue([mkRun('r1', { agents })], undefined, 'r1').count, 0)
 })
 
 test('the project filter: undefined = this run, a runId = that run, null = every run', () => {

@@ -18,6 +18,12 @@ export interface AgentReport {
   verdict: Verdict
   verifiedBy?: string | null
   reason?: string
+  // Newer records only: several reports of one agent can wait at once, one per task.
+  id?: string
+  /** Send-backs so far on this work. */
+  round?: number
+  /** The ids of the tasks it covers, when it was filed for named ones. */
+  tasks?: string[]
 }
 
 export interface Agent {
@@ -54,6 +60,12 @@ export interface Agent {
   lastBeat: string | null
   reports: AgentReport[]
   counts: { done: number; failed: number }
+  // Whether anybody has started them (lib/started.ts). Rows written before 31 Dec 2026 have none of these.
+  hiredAt?: string | null
+  /** The first thing they asked, wrote, answered or saved, when that came before their first status. */
+  firstActAt?: string | null
+  /** Why nobody will start them: army log --not-starting. */
+  notStarting?: { reason?: string; by?: string; at?: string } | null
 }
 
 /** The 14 functions of docs/ROLE-CATALOGUE.md, in floor order. bin/catalogue.json is the source. */
@@ -182,9 +194,51 @@ export interface Run {
   events: ArmyEvent[]
   /** r3-meeting: absent on runs that never held one. */
   meetings?: Meeting[]
+  /** When it first moved to `running`; absent before that, and on runs before 31 Dec 2026. */
+  runningAt?: string | null
+  /** Who handed work to whom, newer runs only. components/board/Handoffs.tsx shows them. */
+  handoffs?: {
+    at: string; tag: string; from: string | null; to: string | null
+    agent?: string; round?: number; summary?: string; reason?: string; approval?: string
+  }[]
+}
+
+/** One conversation, threads/<id>/thread.json. bin/thread-lib.mjs writes and reads the same shape. */
+export interface Thread {
+  id: string
+  /** The employee id. A conversation belongs to a person, not to a project. */
+  with: string
+  title: string
+  state: 'open' | 'closed'
+  openedAt: string
+  closedAt: string | null
+  runId: string | null
+  /** How far each employee has read. The agents' side writes it; the dashboard never does. */
+  seen: Record<string, number>
+}
+
+/** One line of threads/<id>/turns.ndjson. Only the thread route writes `person: 'rafiul'`, only the CLI writes 'agent'. */
+export interface Turn {
+  seq: number
+  at: string
+  clientId: string | null
+  kind: string
+  by: { person: 'rafiul' } | { person: 'agent'; employeeId: string; runId: string; agentId: string; playedBy?: string }
+  text: string
+}
+
+/** What the live feed says of a conversation. The turns come from GET /api/thread?thread=<id>. */
+export interface ThreadLine extends Pick<Thread, 'id' | 'with' | 'title' | 'state'> {
+  /** 0 and null while nothing has been said. */
+  lastSeq: number
+  lastAt: string | null
 }
 
 export interface Snapshot {
   runs: Run[]
   at: string
+  /** Absent while there is no threads folder. */
+  threads?: ThreadLine[]
+  /** Conversations that cannot be read, each with its place and the reason. Absent when there are none. */
+  threadsDamaged?: { file: string; why: string }[]
 }

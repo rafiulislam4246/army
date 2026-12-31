@@ -9,6 +9,8 @@ import Stats from '@/components/Stats'
 import Roster from '@/components/Roster'
 import { openAsks } from '@/lib/board'
 import { clockOf } from '@/lib/format'
+import { openReports } from '@/lib/reports'
+import { startTile } from '@/lib/started'
 import { useNow } from '@/lib/useSnapshot'
 import { useShell } from '../ShellContext'
 import { useJson } from '../useJson'
@@ -29,15 +31,17 @@ export default function OverviewView() {
 
   if (!run) return <NoRun>When a project starts, it shows up here.</NoRun>
 
-  const submitted = run.agents.reduce((n, a) => n + a.reports.filter((r) => r.verdict === 'submitted').length, 0)
+  const submitted = run.agents.reduce((n, a) => n + openReports(a, run).length, 0)
   const tokens = cost.data?.cost?.total?.tokens?.value ?? null
   const complete = cost.data?.cost?.total?.complete ?? false
   const events = [...run.events].reverse().slice(0, 5)
   const names = new Map(run.agents.map((a) => [a.id, a.name]))
 
+  const starts = startTile(run)
   const tiles = [
     { href: '/approvals', label: 'Waiting on you, every run', value: String(asks.length), note: asks.length ? `${asks.filter((a) => a.risky).length} of them need your yes; the tile above counts this run only` : 'nothing is waiting on you' },
     { href: '/reports?verdict=submitted', label: 'Work waiting to be checked', value: String(submitted), note: 'handed in on this run, not yet accepted or sent back' },
+    ...(starts ? [{ href: '/chart', label: 'Hired, not started yet', ...starts }] : []),
     { href: '/flags', label: 'Flags', ...flagsTile(flags) },
     {
       href: '/costs', label: 'Tokens recorded',

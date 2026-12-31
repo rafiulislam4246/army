@@ -4,11 +4,13 @@ import {
   Check, FileQuestion, Boxes, Building2, Calculator, CircleDashed, Compass, Cpu, Database, Handshake,
   Landmark, LifeBuoy, Megaphone, PenTool, Scale, Settings2, Users, type LucideIcon,
 } from 'lucide-react'
-import type { Agent } from '@/lib/types'
+import type { Agent, Run } from '@/lib/types'
 import type { BoardDeptId } from '@/lib/board'
 import { monogram } from '@/lib/board'
+import NotSaved from '@/components/NotSaved'
 import { useAskReport } from '@/components/agent/askReport'
 import { isStaleAgent, minutesSilent, since, timeLeft, TIER_LABEL } from '@/lib/format'
+import { clipReason, notStarted, notStartedReason, NOT_STARTED } from '@/lib/started'
 
 /** One glyph per department. Hue is not used to tell departments apart. */
 export const DEPT_GLYPH: Record<BoardDeptId, LucideIcon> = {
@@ -40,7 +42,8 @@ const STATE_WORD: Record<Agent['state'], string> = {
 }
 
 /** The status as words. Colour only repeats it, never carries it alone (WCAG 1.4.1). */
-export function statusOf(agent: Agent, now: number): { word: string; lamp: string } {
+export function statusOf(agent: Agent, now: number, run: Pick<Run, 'handoffs'>): { word: string; lamp: string } {
+  if (notStarted(run, agent)) return { word: NOT_STARTED, lamp: 'lamp-idle' }
   if (isStaleAgent(agent, now)) {
     const m = Math.round(minutesSilent(agent.lastBeat, now) ?? 0)
     return { word: `Silent ${m}m, last said ${STATE_WORD[agent.state].toLowerCase()}`, lamp: 'lamp-off' }
@@ -60,7 +63,7 @@ function liveNumber(agent: Agent, now: number): string {
 
 export default function AgentCard({
   agent,
-  runId,
+  run,
   canAsk,
   dept,
   now,
@@ -69,8 +72,8 @@ export default function AgentCard({
   onOpen,
 }: {
   agent: Agent
-  /** The run this card's row belongs to, for "Ask for a report". */
-  runId: string
+  /** The run this card's row belongs to: "Ask for a report" goes there, and it says who has started. */
+  run: Pick<Run, 'runId' | 'handoffs'>
   /** False on the layout fixture: there is no real agent to ask. */
   canAsk: boolean
   dept: BoardDeptId
@@ -80,13 +83,15 @@ export default function AgentCard({
   onOpen: () => void
 }) {
   const Glyph = DEPT_GLYPH[dept] ?? CircleDashed
-  const status = statusOf(agent, now)
+  const { runId } = run
+  const status = statusOf(agent, now, run)
+  const reason = notStartedReason(run, agent)
   // The tier or catalogue designation, short enough to read whole. The free-text
   // title is long and goes in the detail panel and the tooltip.
   const role = agent.designation || TIER_LABEL[agent.role] || agent.role
 
   const report = useAskReport(runId, agent.id)
-  const asked = report.state === 'sent'
+  const asked = report.state === 'saved'
 
   return (
     <div className="bcard-wrap">
@@ -94,7 +99,7 @@ export default function AgentCard({
       type="button"
       className={`bcard ${selected ? 'is-selected' : ''}`}
       onClick={onOpen}
-      aria-label={`${agent.name}, ${role}, ${status.word}. Open detail`}
+      aria-label={`${agent.name}, ${role}, ${status.word}.${reason ? ` Reason given: ${clipReason(reason)}` : ''} Open detail`}
       data-agent={agent.id}
       title={agent.title || undefined}
     >
@@ -110,7 +115,8 @@ export default function AgentCard({
         <span className={`lamp ${status.lamp}`} aria-hidden="true" />
         <span>{status.word}</span>
       </span>
-      <span className="bcard-num">{now ? liveNumber(agent, now) : '—'}</span>
+      {reason ? <span className="bcard-why">Reason given: {clipReason(reason)}</span>
+        : <span className="bcard-num">{now ? liveNumber(agent, now) : '—'}</span>}
     </button>
     {canAsk ? (
       <button
@@ -125,6 +131,8 @@ export default function AgentCard({
         {asked ? <Check size={14} strokeWidth={1.5} aria-hidden="true" /> : <FileQuestion size={14} strokeWidth={1.5} aria-hidden="true" />}
       </button>
     ) : null}
+    {report.state === 'idle' || report.state === 'sending' || asked ? null
+      : <div className="ask-failed" role="alert"><NotSaved posted={report.state} kind="message" runId={runId} /></div>}
     </div>
   )
 }

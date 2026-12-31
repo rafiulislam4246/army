@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Chamber, ChamberBoundary, acceptedReports } from '@/components/board/Chamber'
+import LateAnswers from '@/components/LateAnswers'
 import { openAsks, unreadableApprovals } from '@/lib/board'
 import { useNow } from '@/lib/useSnapshot'
 import { useShell } from '../ShellContext'
@@ -26,6 +27,7 @@ export default function ApprovalsView() {
           <Detail text={`${u.error}. File: runs/${u.runId}/approvals.json`} />
         </div>
       ))}
+      <LateAnswers runs={snap.runs} />
       <ChamberBoundary pending={asks.length}>
         <Chamber asks={asks} reports={accepted} now={now} forceThrow={search.get('chamberThrow') === '1'} />
       </ChamberBoundary>

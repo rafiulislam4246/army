@@ -68,7 +68,7 @@ export default function ProjectView({
           <li key={a.id}>
             <AgentCard
               agent={a}
-              runId={run.runId}
+              run={run}
               canAsk
               dept={dept as BoardDeptId}
               now={now}
@@ -107,7 +107,7 @@ export default function ProjectView({
             </>
           ) : null}
           <p className="drill-head-meta mono">
-            {run.agents.length} on the project · {stateWords(run.agents, now)} · tasks {done} of {run.tasks?.length ?? 0} done
+            {run.agents.length} on the project · {stateWords(run.agents, now, run)} · tasks {done} of {run.tasks?.length ?? 0} done
           </p>
         </div>
       </section>

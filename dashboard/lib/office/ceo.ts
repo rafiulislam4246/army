@@ -2,8 +2,8 @@
 //
 // What is waiting for him, for the project filter in force:
 //   - every open ask (approvals.json, state "open"), and
-//   - every report waiting for his eyes: an agent's LATEST report, verdict still
-//     "submitted", addressed to nobody on the run's roster (to null, "rafiul", or an id
+//   - every report waiting for his eyes: each report nobody has ruled on, also when the
+//     same agent filed a newer one (one per task), addressed to nobody on the run's roster (to null, "rafiul", or an id
 //     not on the run), or filed by an agent whose reportsTo is null. Reports to heads
 //     are the heads' to rule on and do not count here. staff-drill's drawer marks the
 //     same set in its Reports tab, so the door count and the drawer agree.
@@ -29,7 +29,7 @@ export const CEO_MS = 4200
 /** How close (ms) an ask/answer event and its approvals record must be to pair. */
 const PAIR_MS = 5_000
 
-export type DrawerTab = 'approvals' | 'reports' | 'orders'
+export type DrawerTab = 'approvals' | 'reports' | 'orders' | 'conversation'
 export interface DrawerTarget { tab: DrawerTab; itemId: string | null }
 
 export interface CeoAsk { id: string; runId: string; agent: string | null; at: string; risky: boolean; question: string }
@@ -46,19 +46,17 @@ export interface CeoQueue {
   target: DrawerTarget | null
 }
 
-type RunLike = Pick<Run, 'runId' | 'agents' | 'approvals'>
+type RunLike = Pick<Run, 'runId' | 'agents' | 'approvals'> & { phase?: Run['phase'] }
 
 /** The drawer's id for a report: `${runId}:${agentId}:${at}`. */
 export function reportItemId(runId: string, agentId: string, at: string): string {
   return `${runId}:${agentId}:${at}`
 }
 
-/** True when this agent's latest report is waiting for Rafiul (see the header). */
-export function waitingReport(agent: Pick<Agent, 'reportsTo' | 'reports'>, roster: Pick<Agent, 'id'>[]): AgentReport | null {
-  const last = agent.reports?.[agent.reports.length - 1]
-  if (!last || last.verdict !== 'submitted') return null
-  const toHim = !last.to || !roster.some((a) => a.id === last.to) || agent.reportsTo == null
-  return toHim ? last : null
+/** This agent's reports that wait for Rafiul (see the header), in the order they were filed. */
+export function waitingReports(agent: Pick<Agent, 'reportsTo' | 'reports'>, roster: Pick<Agent, 'id'>[]): AgentReport[] {
+  return (agent.reports ?? []).filter((r) => r && (!r.verdict || r.verdict === 'submitted') // lib/reports.ts isOpenReport
+    && (!r.to || !roster.some((a) => a.id === r.to) || agent.reportsTo == null))
 }
 
 /**
@@ -75,10 +73,10 @@ export function ceoQueue(runs: RunLike[], filter: string | null | undefined, thi
       if (!a || a.state !== 'open') continue
       asks.push({ id: a.id, runId: run.runId, agent: a.agent ?? null, at: a.at, risky: !!a.risky, question: a.question })
     }
+    if (run.phase === 'done' || run.phase === 'stopped') continue   // lib/reports.ts runEnded: no report waits there
     const roster = run.agents ?? []
     for (const ag of roster) {
-      const r = waitingReport(ag, roster)
-      if (r) reports.push({ id: reportItemId(run.runId, ag.id, r.at), runId: run.runId, agentId: ag.id, at: r.at, summary: r.summary })
+      for (const r of waitingReports(ag, roster)) reports.push({ id: reportItemId(run.runId, ag.id, r.at), runId: run.runId, agentId: ag.id, at: r.at, summary: r.summary })
     }
   }
   asks.sort((x, y) => String(x.at).localeCompare(String(y.at)) || x.id.localeCompare(y.id))

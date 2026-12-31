@@ -113,7 +113,7 @@ const STATE_POSE: Record<string, string> = {
 
 /** The five rooms as the page shows them, for one floor. Same input, same output. */
 /** Where each person is now, from movement.ts officeFrame's `agents` (at, trip, head). */
-export type WhereNow = Record<string, { at: string; head?: string | null; trip?: { kind: string } | null }>
+export type WhereNow = Record<string, { at: string; head?: string | null; reportsWith?: string[]; trip?: { kind: string } | null }>
 
 /**
  * `where` (qa-r3 LF12): when the page passes the frame, a room lists a person only as
@@ -138,7 +138,7 @@ export function roomViews(floor: Pick<Floor, 'zones'>, run: RunRooms, company: P
     const w = where?.[a.id]
     if (!w) return null
     if (w.at === 'meeting') return 'in the meeting room'
-    if (w.at === 'head') return `at ${nameOf(w.head)}'s desk with a report`
+    if (w.at === 'head') return `at ${nameOf(w.head)}'s desk with ${w.reportsWith && w.reportsWith.length > 1 ? `one of ${w.reportsWith.length} reports that wait` : 'a report'}`
     if (w.at === 'ceo') return 'waiting for you in the CEO room'
     if (w.at === 'walking') return w.trip?.kind === 'meet' ? 'walking to the meeting room' : 'away from the desk, walking'
     return null

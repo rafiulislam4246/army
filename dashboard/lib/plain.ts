@@ -186,7 +186,7 @@ export function plainOr(text: string | null | undefined, names: Map<string, stri
 
 const STATE_LABEL: Record<string, string> = {
   working: '', verifying: 'Checking work:', waiting: 'Waiting:', blocked: 'Stuck:',
-  idle: 'Free right now.', done: 'Finished:', failed: 'Could not finish:',
+  idle: 'Free right now.', 'not-started': 'Hired, not started yet.', done: 'Finished:', failed: 'Could not finish:',
 }
 const STATE_ECHO: Record<string, RegExp> = {
   working: /^work/i, verifying: /^(check|verif|review|test)/i, waiting: /^(wait|hold)/i,
@@ -201,6 +201,7 @@ export function echoesState(state: string, text: string): boolean {
 export function doingLine(state: string, head: string): string {
   const label = STATE_LABEL[state] ?? `${state}:`
   const h = head.trim()
+  if (state === 'not-started') return h ? `${label} Written down for them: ${h}` : label
   if (!h) return state === 'idle' ? label : `${label || 'Working:'} nothing written down yet.`
   if (state === 'working' || echoesState(state, h) || state === 'idle') return h
   return `${label} ${h}`
@@ -252,6 +253,7 @@ export function workSentence(state: string, doing: string, bossName: string | nu
   const boss = bossName ? `, reporting to ${bossName}` : ''
   const verb =
     state === 'idle' ? 'They are free right now'
+    : state === 'not-started' ? 'Hired, not started yet'
     : state === 'done' ? 'They have finished what was assigned'
     : state === 'blocked' ? 'They are stuck'
     : state === 'waiting' ? 'They are waiting'

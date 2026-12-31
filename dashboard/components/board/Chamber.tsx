@@ -3,6 +3,8 @@
 import { Component, useState, type ReactNode } from 'react'
 import { SAFE_OPTION } from '@/lib/approvals'
 import { CircleHelp, FileCheck2, ShieldAlert } from 'lucide-react'
+import NotSaved from '@/components/NotSaved'
+import { postWrite, type Posted } from '@/lib/postWrite'
 import type { Run } from '@/lib/types'
 import type { OpenAsk } from '@/lib/board'
 import { since, stampOf } from '@/lib/format'
@@ -95,7 +97,7 @@ export function Chamber({
   topId?: string | null
 }) {
   const [busy, setBusy] = useState<string | null>(null)
-  const [failed, setFailed] = useState<string | null>(null)
+  const [failed, setFailed] = useState<{ id: string; posted: Posted } | null>(null)
 
   // Dev-only switch so the fallback path can be proved (?chamberThrow=1).
   if (forceThrow && process.env.NODE_ENV !== 'production') {
@@ -105,18 +107,9 @@ export function Chamber({
   const answer = async (item: OpenAsk, value: string) => {
     setBusy(item.id)
     setFailed(null)
-    try {
-      const r = await fetch('/api/answer', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ runId: item.runId, id: item.id, answer: value }),
-      })
-      if (!r.ok) setFailed(item.id)
-    } catch {
-      setFailed(item.id)
-    } finally {
-      setBusy(null)
-    }
+    const posted = await postWrite('/api/answer', { runId: item.runId, id: item.id, answer: value })
+    setFailed(posted === 'saved' ? null : { id: item.id, posted })
+    setBusy(null)
   }
 
   const risky = asks.filter((a) => a.risky)
@@ -191,8 +184,8 @@ export function Chamber({
                       </button>
                     ))}
                   </div>
-                  {failed === item.id ? (
-                    <div className="ask-failed" role="alert">That answer did not save. Try again in a moment.</div>
+                  {failed?.id === item.id ? (
+                    <div className="ask-failed" role="alert"><NotSaved posted={failed.posted} kind="answer" runId={item.runId} /></div>
                   ) : null}
                 </li>
               ))}

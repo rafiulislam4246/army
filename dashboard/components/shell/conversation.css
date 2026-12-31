@@ -1,0 +1,65 @@
+/* The Conversation tab in the office drawer. Tokens only. */
+
+/* Four tabs on one line at 390 px; a second line only when the counts are very long. */
+@media (max-width: 600px) {
+  .drw .drw-tabs { flex-wrap: wrap; gap: 0 2px; }
+  .drw .drw-tab { padding: 0 4px; gap: 3px; font-size: 13px; }
+  .drw .drw-tab-n { padding: 0 4px; }
+  .talk .talk-turns { max-height: 34vh; }
+}
+
+.talk, .talk-one { display: grid; gap: 12px; min-width: 0; }
+.talk:focus { outline: none; }   /* no control: it only holds the focus between two views */
+.talk > *, .talk-one > * { min-width: 0; }
+.talk .drw-note, .talk .order-state { overflow-wrap: anywhere; }
+
+.talk-new { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.talk .order-field select { min-height: 44px; }
+.talk .order-send { min-height: 44px; }
+
+.talk button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+
+.talk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.talk-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; width: 100%; min-height: 44px;
+  padding: 12px 16px; border: 0; border-radius: var(--nx-radius-chip); text-align: left;
+  background: var(--nx-surface); color: var(--nx-ink); box-shadow: var(--nx-shadow-ring);
+  font: inherit; font-size: var(--nx-fs-body-sm); overflow-wrap: anywhere; cursor: pointer;
+  transition: background-color var(--nx-dur) var(--nx-ease);
+}
+.talk-row:hover { background: var(--nx-tint); }
+.talk-row:focus-visible, .talk-turns:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.talk-row-name { font-weight: 600; }
+.talk-row-title, .talk-row-meta { grid-column: 1 / -1; color: var(--nx-muted); }
+.talk-row-meta { font-size: var(--nx-fs-ui); }
+.talk-state { font-size: var(--nx-fs-ui); color: var(--nx-muted); }
+.talk-state.is-open { color: var(--nx-ok); font-weight: 600; }
+
+.talk-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.talk .talk-btn { display: inline-flex; align-items: center; gap: 8px; height: auto; min-height: 44px; }
+.talk-title h3 { margin: 0; font-size: var(--nx-fs-h4); font-weight: 600; overflow-wrap: anywhere; }
+
+.talk-said { position: relative; }
+.talk-turns {
+  display: flex; flex-direction: column; gap: 12px; max-height: 40vh; min-height: 0; padding: 12px;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  border-radius: var(--nx-radius-chip); background: var(--nx-tint);
+}
+.talk-turn {
+  flex: none; align-self: flex-start; max-width: 88%; padding: 10px 12px; border-radius: var(--nx-radius-chip);
+  background: var(--nx-surface); color: var(--nx-ink); box-shadow: var(--nx-shadow-ring);
+}
+.talk-turn.is-his { align-self: flex-end; background: var(--nx-warm); }
+.talk-turn header { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: var(--nx-fs-ui); color: var(--nx-muted); overflow-wrap: anywhere; }
+.talk-turn strong { color: var(--nx-ink); font-weight: 600; }
+.talk-turn p { margin: 4px 0 0; font-size: var(--nx-fs-body-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk .talk-newest { position: absolute; right: 12px; bottom: 12px; }
+
+.talk-there { margin: 0; font-size: var(--nx-fs-body-sm); color: var(--nx-ink); overflow-wrap: anywhere; }
+.talk-warn { margin: 0; font-size: var(--nx-fs-body-sm); color: var(--nx-state-warn); overflow-wrap: anywhere; }
+.talk-bad { padding: 12px 16px; border-radius: var(--nx-radius-btn); box-shadow: var(--nx-shadow-ring); font-size: var(--nx-fs-body-sm); overflow-wrap: anywhere; }
+.talk-bad strong { color: var(--nx-state-fail); }
+.talk-bad ul { margin: 4px 0 0; padding-left: 20px; }
+.talk-write { display: grid; gap: 12px; min-width: 0; }
+
+@media (prefers-reduced-motion: reduce) { .talk-row { transition: none; } }

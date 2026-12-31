@@ -142,6 +142,7 @@
 }
 .ofc-person:hover { background: var(--nx-tint); }
 .ofc-person-name { font-size: var(--nx-fs-body-sm); font-weight: 600; color: var(--nx-ink); }
+.ofc-person-why { grid-column: 1 / -1; font-size: var(--nx-fs-ui); color: var(--nx-muted); overflow-wrap: anywhere; }
 .ofc-person-task {
   grid-column: 1 / -1;
   font-size: var(--nx-fs-ui);
@@ -150,6 +151,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.ofc-person-reports { padding: 0 8px; }
+.ofc-person-reports > * { padding-bottom: 12px; }
 .ofc-state { font-size: var(--nx-fs-ui); color: var(--nx-muted); }
 .ofc-state-typing, .ofc-state-checking { color: var(--nx-ok); }
 .ofc-state-standing, .ofc-state-quiet { color: var(--nx-warn); }
@@ -435,6 +438,58 @@
 .ofc-fsbtn:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
 .ofc-fsbtn[aria-pressed='true'] { color: var(--nx-ink); }
 .ofc-fsbtn:disabled { cursor: default; }
+
+/* ---- whose name bubble shows: a small panel at the top right of the 3D view, where the
+   floor's corner leaves the stage empty; under the Pause / Leave bar in full screen. The
+   setting that is on carries a tick, bold text and a dark fill, so it reads in greyscale. */
+.ofc-floorside { position: relative; min-width: 0; }
+.ofc-names {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* wide enough for "Working only" in bold, so the panel does not change width with the setting */
+  min-width: 144px;
+  padding: 8px;
+  border-radius: var(--nx-radius-chip);
+  background: var(--nx-paper);
+  box-shadow: var(--nx-shadow-lift);
+  font-family: var(--nx-font-sans);
+  font-size: var(--nx-fs-ui);
+}
+.ofc-names-h { padding: 0 8px 4px; color: var(--nx-muted); }
+.ofc-names-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: var(--nx-radius-btn-sm);
+  background: transparent;
+  color: var(--nx-ink);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--nx-dur) var(--nx-ease);
+}
+.ofc-names-btn:hover { background: var(--nx-tint); }
+.ofc-names-btn[aria-pressed='true'] { background: var(--nx-ink); color: var(--nx-paper); font-weight: 600; }
+.ofc-names-btn:focus-visible { outline: 2px solid var(--nx-brand); outline-offset: 2px; }
+.ofc-names-tick { display: inline-grid; place-items: center; width: 14px; height: 14px; }
+.ofc[data-fullscreen='native'] .ofc-floorside, .ofc[data-fullscreen='layer'] .ofc-floorside { height: 100%; }
+.ofc[data-fullscreen='native'] .ofc-names, .ofc[data-fullscreen='layer'] .ofc-names { top: 56px; }
+@media (max-width: 640px) {
+  .ofc-names-btn { min-height: 44px; }
+  /* the stage is too small to give up a corner: under it, right aligned, the three in one row */
+  .ofc[data-fullscreen='off'] .ofc-names { position: static; flex-flow: row wrap; justify-content: flex-end; margin-top: 8px; padding: 4px 0; box-shadow: none; }
+  .ofc[data-fullscreen='off'] .ofc-names-btn { gap: 4px; padding: 0 8px 0 4px; }
+  .ofc[data-fullscreen='off'] .ofc-names-h { flex: 0 0 100%; padding: 0 12px 0 0; text-align: right; }
+}
 
 /* ---- the CEO room: real buttons over the room and each agent waiting in it */
 .ofc-hits { position: absolute; inset: 0; pointer-events: none; z-index: 2; }

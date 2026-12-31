@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { nxReveal } from '@/components/motion'
 import { X } from 'lucide-react'
+import NotSaved from '@/components/NotSaved'
+import { postWrite, type Posted } from '@/lib/postWrite'
 import type { Agent, Run } from '@/lib/types'
 import { since, stampOf, timeLeft } from '@/lib/format'
+import { lastAndOpen } from '@/lib/reports'
 
 
 export default function AgentDrawer({
@@ -24,6 +27,7 @@ export default function AgentDrawer({
   const [kind, setKind] = useState<'question' | 'order'>(autoFocus === 'order' ? 'order' : 'question')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<Posted>('saved')
   const boxRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
@@ -42,21 +46,16 @@ export default function AgentDrawer({
     const question = text.trim()
     if (!question) return
     setBusy(true)
-    try {
-      await fetch('/api/msg', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ runId: run.runId, to: agent.id, question, kind }),
-      })
-      setText('')
-    } finally {
-      setBusy(false)
-    }
+    setFailed('saved')
+    const posted = await postWrite('/api/msg', { runId: run.runId, to: agent.id, question, kind })
+    setFailed(posted)
+    if (posted === 'saved') setText('')   // what he typed stays in the box until it is saved
+    setBusy(false)
   }
 
   const boss = agent.reportsTo ? run.agents.find((a) => a.id === agent.reportsTo) : undefined
   const thread = run.messages.filter((m) => m.to === agent.id).slice(-12).reverse()
-  const reports = [...agent.reports].slice(-5).reverse()
+  const reports = lastAndOpen(agent, 5).reverse()
   const left = timeLeft(agent.etaAt, now)
 
   return (
@@ -114,7 +113,7 @@ export default function AgentDrawer({
                 <div className="report-item" key={`${r.at}-${r.summary.slice(0, 12)}`}>
                   <div className="report-sum">{r.summary || 'No summary given'}</div>
                   <div className={`report-meta is-${r.verdict}`}>
-                    {stampOf(r.at)} · to {r.to || 'commander'} · {r.verdict}
+                    {stampOf(r.at)} · to {r.to || 'commander'} · {r.verdict || 'submitted'}
                     {r.reason ? ` · ${r.reason}` : ''}
                   </div>
                   {r.evidence ? <div className="report-meta">{r.evidence}</div> : null}
@@ -170,6 +169,7 @@ export default function AgentDrawer({
         <button className="btn btn-primary" type="submit" disabled={busy || !text.trim()}>
           Send
         </button>
+        {failed !== 'saved' ? <div className="ask-failed" role="alert"><NotSaved posted={failed} kind="message" runId={run.runId} /></div> : null}
       </form>
     </motion.aside>
   )

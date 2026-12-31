@@ -1,7 +1,7 @@
 {
   "generatedBy": "bin/catalogue-check.mjs --write",
   "source": "docs/ROLE-CATALOGUE.md",
-  "sourceSha256": "21f91f6fd2262cabd2836de8e7627d3986d02ac4a8920d18271fe9df1d208f44",
+  "sourceSha256": "64f11d2259ffb49cba7196df76a2921354ac2cf96b892ff8a251fb42d2d8db83",
   "departments": [
     {
       "id": "executive",
@@ -773,6 +773,28 @@
     },
     {
       "n": 33,
+      "slug": "corporate-strategist",
+      "aliases": [
+        "corporate-strategist",
+        "strategic-planning-manager"
+      ],
+      "name": "Corporate Strategist / Strategic Planning Manager",
+      "label": "Corporate Strategist / Strategic Planning Manager",
+      "cliId": null,
+      "human": false,
+      "department": "business-development",
+      "reportsTo": "Owner",
+      "accountableFor": "Where the company competes and what it stops doing. How the work is done belongs to the Management Analyst",
+      "deliverable": "Strategy paper: the options, the one recommended, what it rules out, and the figure that would prove it wrong",
+      "question": "Where should we compete, and what do we give up to do it?",
+      "verifiedBy": "Owner",
+      "scale": "Lux",
+      "loadBearing": true,
+      "scaleText": "Lux, LB only where the direction itself is the open question",
+      "source": "No clean SOC code. ESCO 1213.2.2 strategic planning manager (alternative label \"corporate strategist\"). Nearest SOC 11-1011.00 / 13-1111.00"
+    },
+    {
+      "n": 34,
       "slug": "head-of-product",
       "aliases": [
         "head-of-product"
@@ -793,7 +815,7 @@
       "source": "No clean SOC code. Nearest 11-2021.00 / 11-1021.00"
     },
     {
-      "n": 34,
+      "n": 35,
       "slug": "product-manager",
       "aliases": [
         "product-manager"
@@ -814,7 +836,7 @@
       "source": "No clean SOC code. Nearest 13-1082.00"
     },
     {
-      "n": 35,
+      "n": 36,
       "slug": "systems-analyst",
       "aliases": [
         "systems-analyst",
@@ -836,7 +858,7 @@
       "source": "SOC 15-1211.00"
     },
     {
-      "n": 36,
+      "n": 37,
       "slug": "technical-writer",
       "aliases": [
         "technical-writer"
@@ -857,7 +879,7 @@
       "source": "SOC 27-3042.00"
     },
     {
-      "n": 37,
+      "n": 38,
       "slug": "user-researcher",
       "aliases": [
         "user-researcher"
@@ -878,7 +900,7 @@
       "source": "SOC 13-1161.00"
     },
     {
-      "n": 38,
+      "n": 39,
       "slug": "engineering-manager",
       "aliases": [
         "engineering-manager"
@@ -899,7 +921,7 @@
       "source": "SOC 11-9041.00 / 11-3021.00"
     },
     {
-      "n": 39,
+      "n": 40,
       "slug": "architect",
       "aliases": [
         "architect",
@@ -921,7 +943,7 @@
       "source": "SOC 15-1299.08"
     },
     {
-      "n": 40,
+      "n": 41,
       "slug": "software-developer",
       "aliases": [
         "software-developer"
@@ -942,7 +964,7 @@
       "source": "SOC 15-1252.00"
     },
     {
-      "n": 41,
+      "n": 42,
       "slug": "web-developer",
       "aliases": [
         "web-developer"
@@ -963,7 +985,7 @@
       "source": "SOC 15-1254.00"
     },
     {
-      "n": 42,
+      "n": 43,
       "slug": "database-architect",
       "aliases": [
         "database-architect"
@@ -984,7 +1006,7 @@
       "source": "SOC 15-1243.00"
     },
     {
-      "n": 43,
+      "n": 44,
       "slug": "systems-administrator",
       "aliases": [
         "systems-administrator",
@@ -1006,7 +1028,7 @@
       "source": "SOC 15-1244.00"
     },
     {
-      "n": 44,
+      "n": 45,
       "slug": "qa-analyst-and-tester",
       "aliases": [
         "qa-analyst-and-tester"
@@ -1027,7 +1049,7 @@
       "source": "SOC 15-1253.00 (a separate SOC code from 15-1252.00)"
     },
     {
-      "n": 45,
+      "n": 46,
       "slug": "information-security-analyst",
       "aliases": [
         "information-security-analyst"
@@ -1048,7 +1070,7 @@
       "source": "SOC 15-1212.00"
     },
     {
-      "n": 46,
+      "n": 47,
       "slug": "penetration-tester",
       "aliases": [
         "penetration-tester"
@@ -1069,7 +1091,7 @@
       "source": "SOC 15-1299.04"
     },
     {
-      "n": 47,
+      "n": 48,
       "slug": "it-project-manager",
       "aliases": [
         "it-project-manager"
@@ -1090,7 +1112,50 @@
       "source": "SOC 15-1299.09"
     },
     {
-      "n": 48,
+      "n": 49,
+      "slug": "devops-engineer",
+      "aliases": [
+        "devops-engineer",
+        "platform-engineer"
+      ],
+      "name": "DevOps Engineer / Platform Engineer",
+      "label": "DevOps Engineer / Platform Engineer",
+      "cliId": null,
+      "human": false,
+      "department": "engineering",
+      "reportsTo": "Engineering Manager",
+      "accountableFor": "The path from merged code to a running release: pipeline, environments, cloud infrastructure. Keeping it up afterwards belongs to the Systems Administrator",
+      "deliverable": "Release pipeline and environment definitions, with the log of a rehearsed release and rollback",
+      "question": "Can this be released, and undone, the same way every time?",
+      "verifiedBy": "Engineering Manager, and Owner for any deploy",
+      "scale": "LB",
+      "loadBearing": true,
+      "scaleText": "LB on anything that is released",
+      "source": "SOC 15-1252.00 (O\\*NET lists \"DevOps Engineer\" as a reported title there; \"Platform Engineer\" is filed under 15-1299.08). ESCO 2512.7 cloud DevOps engineer"
+    },
+    {
+      "n": 50,
+      "slug": "prompt-and-evals-engineer",
+      "aliases": [
+        "prompt-and-evals-engineer"
+      ],
+      "name": "Prompt and Evals Engineer",
+      "label": "Prompt and Evals Engineer",
+      "cliId": null,
+      "human": false,
+      "department": "engineering",
+      "reportsTo": "Delivery Manager",
+      "accountableFor": "The spawn prompts, and the evals that tell a good one from a bad one. Testing the product belongs to the QA Analyst and Tester",
+      "deliverable": "Recorded spawn prompt per agent, and an eval set per project with scores by prompt version",
+      "question": "Did the agent miss it, or did the prompt never ask for it?",
+      "verifiedBy": "Delivery Manager",
+      "scale": "LB",
+      "loadBearing": true,
+      "scaleText": "LB on any run that spawns agents",
+      "source": "SYN. No clean SOC code. No prompt or evals title in O\\*NET 31.1 or ESCO v1.2.0. Nearest SOC 15-1221.00 (O\\*NET files \"AI Engineer\" there) / 15-1253.00"
+    },
+    {
+      "n": 51,
       "slug": "art-director",
       "aliases": [
         "art-director"
@@ -1111,7 +1176,7 @@
       "source": "SOC 27-1011.00"
     },
     {
-      "n": 49,
+      "n": 52,
       "slug": "web-and-digital-interface-designer",
       "aliases": [
         "web-and-digital-interface-designer"
@@ -1132,7 +1197,7 @@
       "source": "SOC 15-1255.00"
     },
     {
-      "n": 50,
+      "n": 53,
       "slug": "graphic-designer",
       "aliases": [
         "graphic-designer"
@@ -1153,7 +1218,7 @@
       "source": "SOC 27-1024.00"
     },
     {
-      "n": 51,
+      "n": 54,
       "slug": "motion",
       "aliases": [
         "motion",
@@ -1175,7 +1240,7 @@
       "source": "SOC 27-4032.00 / 27-1014.00"
     },
     {
-      "n": 52,
+      "n": 55,
       "slug": "design-reviewer",
       "aliases": [
         "design-reviewer"
@@ -1196,7 +1261,7 @@
       "source": "SYN, pattern taken from the editor/writer split"
     },
     {
-      "n": 53,
+      "n": 56,
       "slug": "analytics-lead",
       "aliases": [
         "analytics-lead"
@@ -1217,7 +1282,7 @@
       "source": "SYN. Nearest SOC 11-9121.00"
     },
     {
-      "n": 54,
+      "n": 57,
       "slug": "data-scientist",
       "aliases": [
         "data-scientist"
@@ -1238,7 +1303,7 @@
       "source": "SOC 15-2051.00"
     },
     {
-      "n": 55,
+      "n": 58,
       "slug": "business-intelligence-analyst",
       "aliases": [
         "business-intelligence-analyst"
@@ -1259,7 +1324,7 @@
       "source": "SOC 15-2051.01"
     },
     {
-      "n": 56,
+      "n": 59,
       "slug": "data-engineer",
       "aliases": [
         "data-engineer",
@@ -1281,7 +1346,7 @@
       "source": "SOC 15-1243.01"
     },
     {
-      "n": 57,
+      "n": 60,
       "slug": "statistician",
       "aliases": [
         "statistician"
@@ -1302,7 +1367,7 @@
       "source": "SOC 15-2041.00"
     },
     {
-      "n": 58,
+      "n": 61,
       "slug": "operations-research-analyst",
       "aliases": [
         "operations-research-analyst"
@@ -1323,7 +1388,7 @@
       "source": "SOC 15-2031.00"
     },
     {
-      "n": 59,
+      "n": 62,
       "slug": "statistical-assistant",
       "aliases": [
         "statistical-assistant"
@@ -1344,7 +1409,7 @@
       "source": "SOC 43-9111.00"
     },
     {
-      "n": 60,
+      "n": 63,
       "slug": "support-manager",
       "aliases": [
         "support-manager"
@@ -1365,7 +1430,7 @@
       "source": "SOC 43-1011.00"
     },
     {
-      "n": 61,
+      "n": 64,
       "slug": "customer-success-manager",
       "aliases": [
         "customer-success-manager"
@@ -1386,7 +1451,7 @@
       "source": "No SOC code. An O\\*NET search for the title returns 806 matches and no occupation of that name"
     },
     {
-      "n": 62,
+      "n": 65,
       "slug": "customer-service-representative",
       "aliases": [
         "customer-service-representative"
@@ -1407,7 +1472,7 @@
       "source": "SOC 43-4051.00"
     },
     {
-      "n": 63,
+      "n": 66,
       "slug": "technical-support-specialist",
       "aliases": [
         "technical-support-specialist"
@@ -1428,7 +1493,7 @@
       "source": "SOC 15-1232.00"
     },
     {
-      "n": 64,
+      "n": 67,
       "slug": "onboarding",
       "aliases": [
         "onboarding",
@@ -1450,7 +1515,7 @@
       "source": "SOC 13-1151.00"
     },
     {
-      "n": 65,
+      "n": 68,
       "slug": "general-and-operations-manager",
       "aliases": [
         "general-and-operations-manager"
@@ -1471,7 +1536,7 @@
       "source": "SOC 11-1021.00"
     },
     {
-      "n": 66,
+      "n": 69,
       "slug": "quality-control-systems-manager",
       "aliases": [
         "quality-control-systems-manager"
@@ -1492,7 +1557,7 @@
       "source": "SOC 11-3051.01"
     },
     {
-      "n": 67,
+      "n": 70,
       "slug": "logistician",
       "aliases": [
         "logistician"
@@ -1513,7 +1578,7 @@
       "source": "SOC 13-1081.00"
     },
     {
-      "n": 68,
+      "n": 71,
       "slug": "purchasing-manager",
       "aliases": [
         "purchasing-manager"
@@ -1534,7 +1599,7 @@
       "source": "SOC 11-3061.00"
     },
     {
-      "n": 69,
+      "n": 72,
       "slug": "purchasing-agent",
       "aliases": [
         "purchasing-agent"
@@ -1555,7 +1620,7 @@
       "source": "SOC 13-1023.00"
     },
     {
-      "n": 70,
+      "n": 73,
       "slug": "production-planning-and-expediting-clerk",
       "aliases": [
         "production-planning-and-expediting-clerk"
@@ -1576,7 +1641,7 @@
       "source": "SOC 43-5061.00"
     },
     {
-      "n": 71,
+      "n": 74,
       "slug": "management-analyst",
       "aliases": [
         "management-analyst"
@@ -1597,7 +1662,28 @@
       "source": "SOC 13-1111.00"
     },
     {
-      "n": 72,
+      "n": 75,
+      "slug": "session-continuity-coordinator",
+      "aliases": [
+        "session-continuity-coordinator"
+      ],
+      "name": "Session Continuity Coordinator",
+      "label": "Session Continuity Coordinator",
+      "cliId": null,
+      "human": false,
+      "department": "operations",
+      "reportsTo": "Delivery Manager",
+      "accountableFor": "Work and its context surviving a session change. The project's documents belong to the Document Management Specialist",
+      "deliverable": "Checkpoint register: each working agent's latest checkpoint and its age, plus one resume tried from the record alone",
+      "question": "If this session ends now, can a fresh one carry on from the record alone?",
+      "verifiedBy": "Delivery Manager",
+      "scale": "LB",
+      "loadBearing": true,
+      "scaleText": "LB on any run that outlives one session",
+      "source": "SYN. No clean SOC code. Nearest 13-1199.04 Business Continuity Planners, which is disaster recovery and not working context"
+    },
+    {
+      "n": 76,
       "slug": "human-resources-manager",
       "aliases": [
         "human-resources-manager"
@@ -1618,7 +1704,7 @@
       "source": "SOC 11-3121.00"
     },
     {
-      "n": 73,
+      "n": 77,
       "slug": "hr-specialist",
       "aliases": [
         "hr-specialist"
@@ -1639,7 +1725,7 @@
       "source": "SOC 13-1071.00"
     },
     {
-      "n": 74,
+      "n": 78,
       "slug": "training-and-development-manager",
       "aliases": [
         "training-and-development-manager"
@@ -1660,7 +1746,7 @@
       "source": "SOC 11-3131.00"
     },
     {
-      "n": 75,
+      "n": 79,
       "slug": "training-and-development-specialist",
       "aliases": [
         "training-and-development-specialist"
@@ -1681,7 +1767,7 @@
       "source": "SOC 13-1151.00"
     },
     {
-      "n": 76,
+      "n": 80,
       "slug": "compensation-benefits-and-job-analysis-specialist",
       "aliases": [
         "compensation-benefits-and-job-analysis-specialist"
@@ -1702,7 +1788,7 @@
       "source": "SOC 13-1141.00"
     },
     {
-      "n": 77,
+      "n": 81,
       "slug": "human-resources-assistant",
       "aliases": [
         "human-resources-assistant"
@@ -1723,7 +1809,7 @@
       "source": "SOC 43-4161.00"
     },
     {
-      "n": 78,
+      "n": 82,
       "slug": "general-counsel",
       "aliases": [
         "general-counsel",
@@ -1745,7 +1831,7 @@
       "source": "SOC 23-1011.00"
     },
     {
-      "n": 79,
+      "n": 83,
       "slug": "compliance-manager",
       "aliases": [
         "compliance-manager"
@@ -1766,7 +1852,7 @@
       "source": "SOC 11-9199.02"
     },
     {
-      "n": 80,
+      "n": 84,
       "slug": "compliance-officer",
       "aliases": [
         "compliance-officer"
@@ -1787,7 +1873,7 @@
       "source": "SOC 13-1041.00"
     },
     {
-      "n": 81,
+      "n": 85,
       "slug": "regulatory-affairs-specialist",
       "aliases": [
         "regulatory-affairs-specialist"
@@ -1808,7 +1894,7 @@
       "source": "SOC 13-1041.07"
     },
     {
-      "n": 82,
+      "n": 86,
       "slug": "internal-auditor",
       "aliases": [
         "internal-auditor"
@@ -1829,7 +1915,7 @@
       "source": "SOC 13-2011.00 + IIA Three Lines Principles 4 and 5"
     },
     {
-      "n": 83,
+      "n": 87,
       "slug": "financial-risk-specialist",
       "aliases": [
         "financial-risk-specialist"
@@ -1850,7 +1936,7 @@
       "source": "SOC 13-2054.00"
     },
     {
-      "n": 84,
+      "n": 88,
       "slug": "security-management-specialist",
       "aliases": [
         "security-management-specialist"
@@ -1871,7 +1957,7 @@
       "source": "SOC 13-1199.07"
     },
     {
-      "n": 85,
+      "n": 89,
       "slug": "paralegal",
       "aliases": [
         "paralegal"
@@ -1892,7 +1978,7 @@
       "source": "SOC 23-2011.00"
     },
     {
-      "n": 86,
+      "n": 90,
       "slug": "administrative-services-manager",
       "aliases": [
         "administrative-services-manager"
@@ -1913,7 +1999,7 @@
       "source": "SOC 11-3012.00"
     },
     {
-      "n": 87,
+      "n": 91,
       "slug": "executive-secretary",
       "aliases": [
         "executive-secretary",
@@ -1935,7 +2021,7 @@
       "source": "SOC 43-6011.00"
     },
     {
-      "n": 88,
+      "n": 92,
       "slug": "receptionist-and-information-clerk",
       "aliases": [
         "receptionist-and-information-clerk"
@@ -1956,7 +2042,7 @@
       "source": "SOC 43-4171.00"
     },
     {
-      "n": 89,
+      "n": 93,
       "slug": "office-clerk-general",
       "aliases": [
         "office-clerk-general"
@@ -1977,7 +2063,7 @@
       "source": "SOC 43-9061.00"
     },
     {
-      "n": 90,
+      "n": 94,
       "slug": "document-management-specialist",
       "aliases": [
         "document-management-specialist"
@@ -1998,7 +2084,7 @@
       "source": "SOC 15-1299.03"
     },
     {
-      "n": 91,
+      "n": 95,
       "slug": "meeting-convention-and-event-planner",
       "aliases": [
         "meeting-convention-and-event-planner"
@@ -2019,7 +2105,7 @@
       "source": "SOC 13-1121.00"
     },
     {
-      "n": 92,
+      "n": 96,
       "slug": "data-entry-keyer",
       "aliases": [
         "data-entry-keyer"
@@ -2040,7 +2126,7 @@
       "source": "SOC 43-9021.00"
     },
     {
-      "n": 93,
+      "n": 97,
       "slug": "switchboard-operator",
       "aliases": [
         "switchboard-operator"

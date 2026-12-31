@@ -103,7 +103,7 @@ test('G11b every POST route under app/api reads its body through readJsonBody', 
     }
   }
   walk(api)
-  assert.deepEqual(routes.map(r => path.relative(api, r)).sort(), ['answer/route.ts', 'control/route.ts', 'msg/route.ts', 'staffing/route.ts'])
+  assert.deepEqual(routes.map(r => path.relative(api, r)).sort(), ['answer/route.ts', 'control/route.ts', 'hire/route.ts', 'msg/route.ts', 'staffing/route.ts', 'thread/route.ts'])
   for (const r of routes) {
     const src = fs.readFileSync(r, 'utf8')
     assert.match(src, /readJsonBody\(request\)/, r)

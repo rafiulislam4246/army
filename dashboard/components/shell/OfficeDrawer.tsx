@@ -8,20 +8,24 @@ import ReportsSection from '@/components/sections/reports/ReportsSection'
 import { openAsks } from '@/lib/board'
 import { useNow, useReducedMotion } from '@/lib/useSnapshot'
 import type { Run } from '@/lib/types'
+import LateAnswers from '@/components/LateAnswers'
+import Conversation from './Conversation'
 import OrderBox from './OrderBox'
 import { useShell } from './ShellContext'
+import { useRunById } from './useRunById'
 import { DRAWER_TABS, asksForDrawer, runsInFilter, waitingReportCount, type DrawerTab } from './drawerModel'
 
 // The drawer over the office (BRIEF "THE OFFICE GOES FULL SCREEN", part 2). A second
 // door to the same room: the Approvals tab is the Chamber the Approvals section renders
 // (so a hard gate warns and refuses the same way), Orders is the same OrderBox, Reports
-// is the same ReportsSection. Nothing here answers, orders or reads reports itself.
+// is the same ReportsSection. Nothing here answers, orders or reads reports itself. The
+// Conversation tab has no other door yet: it lives here only.
 //
 // It renders inside OfficeView (children), because native full screen shows only that
 // element's subtree. Escape: this handler calls preventDefault so the view does not also
 // leave full screen on the same key (contract with staff-office).
 
-const TAB_WORD: Record<DrawerTab, string> = { approvals: 'Approvals', orders: 'Orders', reports: 'Reports' }
+const TAB_WORD: Record<DrawerTab, string> = { approvals: 'Approvals', orders: 'Orders', reports: 'Reports', conversation: 'Conversation' }
 const EVERY = '__every'
 const PICKED = '__picked'
 
@@ -51,7 +55,8 @@ export default function OfficeDrawer({ open, tab, itemId, filter, onFilter, onTa
   const accepted = useMemo(() => acceptedReports(runs), [runs])
   const waiting = useMemo(() => waitingReportCount(runs), [runs])
   // Orders go to one run: the one the filter names, else the picker's.
-  const orderRun: Run | null = runs.length === 1 ? runs[0] : run
+  const named = useRunById(snap.runs, filter)
+  const orderRun: Run | null = filter ? named : run
 
   // Focus in on open, back to the opener on close.
   useEffect(() => {
@@ -84,7 +89,7 @@ export default function OfficeDrawer({ open, tab, itemId, filter, onFilter, onTa
   }
 
   const selectValue = filter === null ? EVERY : filter === undefined ? PICKED : filter
-  const counts: Record<DrawerTab, number | null> = { approvals: asks.length, orders: null, reports: waiting }
+  const counts: Record<DrawerTab, number | null> = { approvals: asks.length, orders: null, reports: waiting, conversation: null }
 
   return (
     <AnimatePresence>
@@ -154,16 +159,21 @@ export default function OfficeDrawer({ open, tab, itemId, filter, onFilter, onTa
             </div>
             <div className="drw-body" role="tabpanel" id={`${titleId}-panel`} aria-labelledby={`${titleId}-tab-${tab}`}>
               {tab === 'approvals' ? (
-                <ChamberBoundary pending={asks.length}>
-                  <Chamber asks={asks} reports={accepted} now={now} topId={itemId} />
-                </ChamberBoundary>
+                <>
+                  <LateAnswers runs={snap.runs} />
+                  <ChamberBoundary pending={asks.length}>
+                    <Chamber asks={asks} reports={accepted} now={now} topId={itemId} />
+                  </ChamberBoundary>
+                </>
               ) : tab === 'orders' ? (
                 <>
-                  {runs.length !== 1 && orderRun ? (
+                  {filter === null && runs.length !== 1 && orderRun ? (
                     <p className="drw-note">Every run is in view; an order goes to one run, so this one goes to <strong>{orderRun.project || orderRun.runId}</strong>. Pick a project above to order elsewhere.</p>
                   ) : null}
                   <OrderBox run={orderRun} />
                 </>
+              ) : tab === 'conversation' ? (
+                <Conversation runs={runs} />
               ) : runs.length ? (
                 runs.map((r) => <ReportsSection key={r.runId} run={r} topKey={itemId} />)
               ) : (

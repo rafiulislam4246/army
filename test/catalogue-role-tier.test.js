@@ -50,7 +50,9 @@ test('regenerating erases nothing: roleMarkdown() reproduces every generated ROL
     assert.equal(roleMarkdown(d, cat), disk, `${d.slug}/ROLE.md would change on --write`)
     n++
   }
-  assert.equal(n, 89, `compared ${n} generated docs`)
+  // Counted from the status lines, not from ROLE_MARKER, which the loop above uses.
+  const stubs = fs.readdirSync(path.join(REPO, 'roles')).filter(s => fs.existsSync(path.join(REPO, 'roles', s, 'ROLE.md')) && /^Research status: NOT YET RESEARCHED$/m.test(fs.readFileSync(path.join(REPO, 'roles', s, 'ROLE.md'), 'utf8'))).length
+  assert.equal(n, stubs, `compared ${n} generated docs, ${stubs} say NOT YET RESEARCHED`)
 })
 
 test('the tier comes from the section 3 table: a designation the table does not list is written as unlisted, never guessed', () => {
@@ -61,9 +63,10 @@ test('the tier comes from the section 3 table: a designation the table does not 
   assert.deepEqual(lines(none, /^Research status:/), ['Research status: NOT YET RESEARCHED'])
 })
 
-test('scratch proof: catalogue-check --write then roles-check prints 0 problems, 89 awaiting research, 3 researched', () => {
+test('scratch proof: catalogue-check --write then roles-check prints 0 problems and the awaiting and researched counts that roles/ holds', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'army-roletier-'))
   temps.push(root)
+  const realBefore = fs.readFileSync(path.join(REPO, 'roles', 'account-executive', 'ROLE.md'), 'utf8')
   for (const d of ['bin', 'roles', 'docs', 'scripts']) fs.cpSync(path.join(REPO, d), path.join(root, d), { recursive: true })
   fs.copyFileSync(path.join(REPO, 'company.json'), path.join(root, 'company.json'))
   // A researched doc cites a local run file as a source (R3); copy what the docs cite, read only.
@@ -82,7 +85,12 @@ test('scratch proof: catalogue-check --write then roles-check prints 0 problems,
   const c = node(path.join(root, 'scripts', 'roles-check.mjs'))
   assert.equal(c.status, 0, c.stdout + c.stderr)
   assert.match(c.stdout, /^0 problems$/m)
-  assert.match(c.stdout, /^89 awaiting research$/m)
-  assert.match(c.stdout, /^3 researched:/m)
-  assert.ok(fs.readFileSync(path.join(REPO, 'roles', 'account-executive', 'ROLE.md'), 'utf8').includes('Research status: NOT YET RESEARCHED'), 'the real roles/ still has its line')
+  // The expected counts come from the status lines on disk, so researching a role does not break this.
+  const status = fs.readdirSync(path.join(REPO, 'roles')).map(s => path.join(REPO, 'roles', s, 'ROLE.md')).filter(f => fs.existsSync(f)).flatMap(f => lines(fs.readFileSync(f, 'utf8'), STATUS_RE))
+  const awaiting = status.filter(l => l === 'Research status: NOT YET RESEARCHED').length
+  const researched = status.length - awaiting
+  assert.equal(awaiting + researched, 96, 'every hireable designation has one status line')
+  assert.equal(/^(\d+) awaiting research$/m.exec(c.stdout)?.[1], String(awaiting), c.stdout)
+  assert.equal(/^(\d+) researched:/m.exec(c.stdout)?.[1], String(researched), c.stdout)
+  assert.equal(fs.readFileSync(path.join(REPO, 'roles', 'account-executive', 'ROLE.md'), 'utf8'), realBefore, 'the real roles/ was not written')
 })

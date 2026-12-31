@@ -99,6 +99,8 @@ export interface AgentFrame {
   at: 'desk' | 'walking' | 'ceo' | 'head' | 'meeting'
   /** With at 'head': whose desk they stand at. Else null. */
   head: string | null
+  /** With at 'head': whose ruling each of their open reports waits for, the oldest first. Else empty. */
+  reportsWith: string[]
   trip: Trip | null
   /** 0..1 along the trip while walking, else null. */
   t: number | null
@@ -272,23 +274,33 @@ export function waitingAtCeo(run: Pick<Run, 'agents' | 'approvals'>, trips: Trip
 
 type Queued = (t: Trip) => boolean
 
+/** Whose ruling each of this agent's open reports waits for, the oldest first. Only heads on the roster. */
+function openAtHeads(agent: RosterAgent & Pick<Agent, 'reports'>, roster: Set<string>): { head: string; at: string }[] {
+  const out: { head: string; at: string }[] = []
+  for (const r of agent.reports ?? []) {
+    if (!r || (r.verdict && r.verdict !== 'submitted')) continue   // lib/reports.ts isOpenReport
+    const head = r.to ?? agent.reportsTo
+    if (head && head !== agent.id && roster.has(head)) out.push({ head, at: String(r.at) })
+  }
+  return out.sort((x, y) => x.at.localeCompare(y.at))
+}
+
 /**
- * Who stands at a head's desk at `now`, and whose: every agent whose latest report is
- * still unruled (verdict "submitted") and addressed to another agent on the roster,
+ * Who stands at a head's desk at `now`, and whose: every agent with a report that is still
+ * unruled and addressed to another agent on the roster. With several (one per task) they
+ * stand where the oldest one waits, and reportsWith on the frame names every head;
  * plus anyone whose walk back is still queued behind another walk. Bound to army.json
  * reports[] and the trips, never a timer. Reports to nobody on the roster (Rafiul, the
  * commander off-run) are the CEO room's (ceo.ts), not a desk's.
  */
-export function standingAtHeads(run: Pick<Run, 'agents'>, trips: Trip[], now: number): { agent: string; head: string }[] {
+export function standingAtHeads(run: Pick<Run, 'agents'> & { phase?: Run['phase'] }, trips: Trip[], now: number): { agent: string; head: string }[] {
   const agents = run.agents ?? []
   const roster = new Set(agents.map((a) => a.id))
   const open: { agent: string; head: string; at: string }[] = []
-  for (const a of agents) {
-    const last = a.reports?.[a.reports.length - 1]
-    if (!last || last.verdict !== 'submitted') continue
-    const head = last.to ?? a.reportsTo
-    if (!head || head === a.id || !roster.has(head)) continue
-    open.push({ agent: a.id, head, at: String(last.at) })
+  const ended = run.phase === 'done' || run.phase === 'stopped'   // lib/reports.ts runEnded: nothing waits there
+  for (const a of ended ? [] : agents) {
+    const [first] = openAtHeads(a, roster)
+    if (first) open.push({ agent: a.id, ...first })
   }
   open.sort((x, y) => x.at.localeCompare(y.at) || x.agent.localeCompare(y.agent))
   const out = open.map(({ agent, head }) => ({ agent, head }))
@@ -333,7 +345,7 @@ export function seatedInMeeting(run: Pick<Run, 'agents'> & { meetings?: Meeting[
  * `paused` is the visible Pause motion control (WCAG 2.2.2): no trip is ever
  * active, everyone shows at rest, and state still updates instantly.
  */
-export function officeFrame(run: Pick<Run, 'agents' | 'events' | 'approvals'> & { meetings?: Meeting[] }, now: number, opts: { paused?: boolean; seenAt?: SeenAt; more?: MoreTrips } = {}): OfficeFrame {
+export function officeFrame(run: Pick<Run, 'agents' | 'events' | 'approvals'> & { phase?: Run['phase']; meetings?: Meeting[] }, now: number, opts: { paused?: boolean; seenAt?: SeenAt; more?: MoreTrips } = {}): OfficeFrame {
   const roster = run.agents ?? []
   const trips = scheduleTrips(run.events ?? [], roster, opts.seenAt, opts.more)
   const active = opts.paused ? null : activeTrip(trips, now)
@@ -352,6 +364,7 @@ export function officeFrame(run: Pick<Run, 'agents' | 'events' | 'approvals'> & 
   const seated = seatedInMeeting(run, opts.paused ? [] : trips, now)
     .filter((id) => !walkingNow(id) && !notYet('meet', id) && !waiting.includes(id))
   const atHead = heads.filter((h) => !seated.includes(h.agent))
+  const ids = new Set(roster.map((a) => a.id))
   const agents: Record<string, AgentFrame> = {}
   for (const a of roster) {
     const pose = restPose(a, now)
@@ -364,6 +377,7 @@ export function officeFrame(run: Pick<Run, 'agents' | 'events' | 'approvals'> & 
       present: pose !== 'away' || !!walking || ceo || meet || !!head,
       at: walking ? 'walking' : ceo ? 'ceo' : meet ? 'meeting' : head ? 'head' : 'desk',
       head,
+      reportsWith: head ? openAtHeads(a, ids).map((r) => r.head) : [],
       trip: walking ? walking.trip : null,
       t: walking ? walking.t : null,
       state: a.state,

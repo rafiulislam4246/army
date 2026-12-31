@@ -9,8 +9,13 @@ export const RUNS = process.env.ARMY_RUNS
   ? path.resolve(process.env.ARMY_RUNS)
   : path.resolve(process.cwd(), '..', 'runs')
 
+/** The conversations, beside the runs: one may begin before any run (bin/org-lib.mjs threadsPath). */
+export const THREADS = path.join(path.dirname(RUNS), 'threads')
+
 import type { ArmyEvent, Control, Message, Run, Snapshot } from './types'
 import { readApprovalsText } from './approvals'
+import { stillLocked } from './lock'
+import { threadsForFeed, threadsStamp } from './thread'
 
 export type * from './types'
 
@@ -56,6 +61,8 @@ export function writeJson(file: string, data: unknown): void {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const tmp = `${file}.${process.pid}.tmp`
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2))
+  // The last moment before it lands. Lost the lock: what is on disk now is newer than `data`.
+  try { stillLocked() } catch (e) { fs.rmSync(tmp, { force: true }); throw e }
   fs.renameSync(tmp, file)
 }
 
@@ -78,7 +85,8 @@ export function tailEvents(runId: string, n = 200): ArmyEvent[] {
 const DEFAULT_CONTROL: Control = { autopilot: false, paused: false, stopRequested: false }
 
 export function snapshot(): Snapshot {
-  if (!fs.existsSync(RUNS)) return { runs: [], at: new Date().toISOString() }
+  const talks = threadsForFeed(THREADS)
+  if (!fs.existsSync(RUNS)) return { runs: [], at: new Date().toISOString(), ...talks }
   const runs = fs
     .readdirSync(RUNS)
     .filter((d) => fs.existsSync(path.join(RUNS, d, 'army.json')))
@@ -102,10 +110,14 @@ export function snapshot(): Snapshot {
       } as Run
     })
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
-  return { runs, at: new Date().toISOString() }
+  return { runs, at: new Date().toISOString(), ...talks }
 }
 
 export function fingerprint(): string {
+  return runsStamp() + threadsStamp(THREADS)
+}
+
+function runsStamp(): string {
   if (!fs.existsSync(RUNS)) return '0'
   const parts: string[] = []
   for (const d of fs.readdirSync(RUNS)) {

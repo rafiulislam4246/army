@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { nxReveal } from '@/components/motion'
+import NotSaved from '@/components/NotSaved'
+import { postWrite, type Posted } from '@/lib/postWrite'
 import type { Run } from '@/lib/types'
 import { since } from '@/lib/format'
 
@@ -17,20 +19,16 @@ export default function Dispatch({
   onOrder: () => void
 }) {
   const [busy, setBusy] = useState<string | null>(null)
+  const [failed, setFailed] = useState<{ id: string; posted: Posted } | null>(null)
   const open = (run?.approvals ?? []).filter((a) => a.state === 'open')
 
   const answer = async (id: string, value: string) => {
     if (!run) return
     setBusy(id)
-    try {
-      await fetch('/api/answer', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ runId: run.runId, id, answer: value }),
-      })
-    } finally {
-      setBusy(null)
-    }
+    setFailed(null)
+    const posted = await postWrite('/api/answer', { runId: run.runId, id, answer: value })
+    setFailed(posted === 'saved' ? null : { id, posted })
+    setBusy(null)
   }
 
   return (
@@ -81,6 +79,7 @@ export default function Dispatch({
                   </button>
                 ))}
               </div>
+              {run && failed?.id === item.id ? <div className="ask-failed" role="alert"><NotSaved posted={failed.posted} kind="answer" runId={run.runId} /></div> : null}
             </motion.div>
           ))}
         </AnimatePresence>

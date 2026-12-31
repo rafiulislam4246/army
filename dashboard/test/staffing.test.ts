@@ -314,3 +314,45 @@ test('work on record: the screen reads it as the CLI does, and refuses the save 
   assert.ok(validatePlan(a, { ...ctx(), phase: 'awaiting-go', live: runs[1] }).some((e) => /tasks worked on: t1 \(done, evidence\)/.test(e)))
   assert.deepEqual(validatePlan(a, { ...ctx(), phase: 'awaiting-go', live: runs[2] }), [])
 })
+
+// s-form. The CLI refuses a plan with a row that has no role card, because a role's
+// expertise is found from its card (designationRefusal in bin/army.mjs). The form took
+// such a row, so the refusal arrived only after Save.
+test('a row with no role card is refused by the form and by the CLI, in every tier; the supervisor is the one exemption', async () => {
+  const complete = () => expand(recommend(4, cards), cards)   // the pattern that has all five tiers
+  const without = (tier: string, department?: string) => {
+    const agents = complete()
+    const a = agents.find((x) => x.role === tier)!
+    delete a.designation
+    if (department) a.department = department
+    return { agents, id: a.id }
+  }
+  const supervisor = (id: string) => [...complete(), { id, name: 'Supervisor', role: 'qa' as const, model: 'opus' as const, title: 'Watches the run', reportsTo: 'commander', department: 'operations', skills: ['doubt-driven-development'], tasks: [] }]
+  const sb = sandboxRun()
+  const cli = (agents: unknown) => cliDryRun(sb.root, sb.runs, sb.runId, { agents })
+  try {
+    for (const [name, agents] of [['a complete plan', complete()], ['a supervisor with no card', supervisor('supervisor')]] as const) {
+      assert.deepEqual(validatePlan(agents, ctx()), [], `the form refused ${name}`)
+      const r = await cli(agents)
+      assert.equal(r.ok, true, `the CLI refused ${name}: ${r.message}`)
+    }
+
+    const refused = TIERS.flatMap((tier) => [
+      { name: `${tier}, department only`, ...without(tier, 'engineering') },
+      { name: `${tier}, nothing`, ...without(tier) },
+    ])
+    // Only the id "supervisor" is exempt, so a second one is refused like anybody else.
+    refused.push({ name: 'supervisor-2', agents: supervisor('supervisor-2'), id: 'supervisor-2' })
+    assert.equal(refused.length, 11)
+    for (const { name, agents, id } of refused) {
+      const said = validatePlan(agents, ctx()).filter((e) => e.includes('no role card'))
+      assert.equal(said.length, 1, `the form took ${name}`)
+      assert.match(said[0], new RegExp(`^"${id}" has no role card`))
+      const r = await cli(agents)
+      assert.equal(r.ok, false, `the CLI took ${name}`)
+      assert.match(r.message, /no designation|department/, name)
+    }
+  } finally {
+    fs.rmSync(sb.root, { recursive: true, force: true })
+  }
+})
